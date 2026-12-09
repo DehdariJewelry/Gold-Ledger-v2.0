@@ -23,6 +23,62 @@ function summarizeMultiBatchByUnit(legs) {
   return order.map(u => byUnit[u]);
 }
 
+function summarizeMultiBatchByRecipient(legs) {
+  const order = [];
+  const byKey = {};
+  (legs || []).forEach(r => {
+    const rawName = String((r && r.d && r.d.b) || '').trim().replace(/\s+/g, ' ');
+    const key = rawName || '__unnamed__';
+    if (!byKey[key]) {
+      byKey[key] = {
+        key,
+        label: rawName || 'بدون نام (عمومی)',
+        named: !!rawName,
+        count: 0,
+        unitOrder: [],
+        byUnit: {}
+      };
+      order.push(key);
+    }
+    const grp = byKey[key];
+    grp.count += 1;
+    const uk = r.u || 'irr';
+    if (!grp.byUnit[uk]) {
+      grp.byUnit[uk] = { u: uk, sumAbs: 0, sumSigned: 0, effAbs: 0, count: 0, values: [] };
+      grp.unitOrder.push(uk);
+    }
+    const us = grp.byUnit[uk];
+    const absVal = Math.abs(r.v);
+    us.count += 1;
+    us.sumAbs += absVal;
+    us.sumSigned += r.v;
+    us.values.push(absVal);
+    if (typeof isEffectiveTx !== 'function' || isEffectiveTx(r)) {
+      us.effAbs += absVal;
+    }
+  });
+  return order.map(k => byKey[k]);
+}
+
+function formatMultiBatchRecipientLines(legs) {
+  const groups = summarizeMultiBatchByRecipient(legs);
+  if (!groups.length || !groups.some(g => g.named)) return [];
+  const out = [`تفکیک به نام اشخاص (${toPersianDigits(groups.length)} گروه):`];
+  groups.forEach(g => {
+    const unitParts = g.unitOrder.map(uk => {
+      const us = g.byUnit[uk];
+      const totalTxt = formatUnitAmount(us.sumAbs, uk);
+      if (us.values.length > 1) {
+        const itemsTxt = us.values.map(v => formatUnitAmount(v, uk)).join(' + ');
+        return `${totalTxt} (${itemsTxt})`;
+      }
+      return totalTxt;
+    }).join(' + ');
+    out.push(`• ${g.label}: ${toPersianDigits(g.count)} مورد · جمع ${unitParts}`);
+  });
+  return out;
+}
+
 const buildUnifiedDocDetailLines = (t, leg2, legs) => {
   if (!t) return [];
   if (legs && legs.length > 1 && !leg2) {
@@ -36,7 +92,8 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
         : (firstFrom ? ('حواله از ' + getPersonName(firstFrom.d.from)) : 'حواله');
       const unitSums = summarizeMultiBatchByUnit(legs);
       const unitSumTxt = unitSums.map(us => formatUnitAmount(us.sumAbs, us.u)).join(' + ');
-      lines.push(`تعداد ${toPersianDigits(legs.length)} مورد ${dirTxt} در یک سند · مجموع ${unitSumTxt}`);
+      lines.push(`تعداد کل ${toPersianDigits(legs.length)} مورد ${dirTxt} در یک سند · مجموع کل: ${unitSumTxt}`);
+      formatMultiBatchRecipientLines(legs).forEach(l => lines.push(l));
       legs.forEach((r, idx) => {
         const rd = r.d || {};
         let rowTxt = formatUnitAmount(Math.abs(r.v), r.u);
@@ -52,11 +109,12 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
       const totalV = legs.reduce((s, r) => s + Math.abs(r.v), 0);
       const effV = legs.reduce((s, r) => s + (isEffectiveTx(r) ? Math.abs(r.v) : 0), 0);
       const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
-      let hdr = `تعداد ${toPersianDigits(legs.length)} مورد ${kindLbl} در یک سند · مجموع کل ${formatUnitAmount(totalV, 'irr')}`;
+      let hdr = `تعداد کل ${toPersianDigits(legs.length)} مورد ${kindLbl} در یک سند · مجموع کل: ${formatUnitAmount(totalV, 'irr')}`;
       if (effV !== totalV) {
-        hdr += ` · مؤثر در حساب ${formatUnitAmount(effV, 'irr')}`;
+        hdr += ` · مؤثر در حساب: ${formatUnitAmount(effV, 'irr')}`;
       }
       lines.push(hdr);
+      formatMultiBatchRecipientLines(legs).forEach(l => lines.push(l));
       legs.forEach((r, idx) => {
         const rd = r.d || {};
         const pmLbl = normalizePaymentMethod(rd.pm || 'نقد');
@@ -64,7 +122,7 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
         if (pmLbl === 'چک') {
           ckTxt = (rd.ck ? ' شماره ' + toPersianDigits(rd.ck) : '') +
             (rd.cd ? ' · سررسید ' + formatJalaliText(rd.cd) : '') +
-            (rd.bn ? ' · برگشت خورد' : rd.cl ? ' · وصول شد' : rd.pend ? ' · در انتظار وصول' : '');
+            (rd.bn ? ' · برگشت‌خورده' : rd.cl ? ' · وصول‌شده' : rd.pend ? ' · در انتظار وصول' : '');
         }
         const bTxt = rd.b ? ' · بابت ' + rd.b : '';
         lines.push(`${toPersianDigits(idx + 1)}. ${formatUnitAmount(Math.abs(r.v), 'irr')} · ${pmLbl}${ckTxt}${bTxt}`);
@@ -104,7 +162,7 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
 
     const gObj = d.g || (leg2 && leg2.d && leg2.d.g);
     if (gObj) {
-      lines.push(`ترازو ${formatNum(gObj.w)} · انگ ${gObj.st || '—'} · عیار ${formatNum(gObj.k)} · معادل ۷۵۰ ${Number(gObj.eq).toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })}` + (gObj.lab ? ` · آزمایشگاه ${gObj.lab}` : '') + (gObj.pendAssay ? ' · به شرط ری (بدون تأیید آزمایشگاه)' : ''));
+      lines.push(`ترازو ${formatNum(gObj.w)} گرم · انگ ${gObj.st || '—'} · عیار ${formatNum(gObj.k)} · معادل ۷۵۰: ${Number(gObj.eq).toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })} گرم` + (gObj.lab ? ` · آزمایشگاه ${gObj.lab}` : '') + (gObj.pendAssay ? ' · به شرط ری (بدون تأیید آزمایشگاه)' : ''));
     }
     const gpArr = (Array.isArray(d.gp) && d.gp.length) ? d.gp : (leg2 && leg2.d && Array.isArray(leg2.d.gp) && leg2.d.gp.length ? leg2.d.gp : null);
     if (gpArr) {
@@ -195,7 +253,7 @@ const formatTxDescription = (t, leg2, legs) => {
   if (d.m) parts.push('مظنه ' + formatUnitAmount(d.m, 'irr') + (d.am ? ' (ورود بر اساس مبلغ)' : ''));
   if (d.r) parts.push((d.it === 'g' ? 'ارزش هر گرم ' : 'نرخ ') + formatUnitAmount(d.r, 'irr'));
   if (d.tr && d.tu) parts.push('نرخ ' + getUnitMeta(d.tu)[1] + ' ' + formatUnitAmount(d.tr, 'irr'));
-  if (d.g) parts.push(`ترازو ${formatNum(d.g.w)} · انگ ${d.g.st || '—'} · عیار ${formatNum(d.g.k)} · معادل ۷۵۰ ${Number(d.g.eq).toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })}` + (d.g.lab ? ` · آزمایشگاه ${d.g.lab}` : '') + (d.g.pendAssay ? ' · به شرط ری (بدون تأیید آزمایشگاه)' : ''));
+  if (d.g) parts.push(`ترازو ${formatNum(d.g.w)} گرم · انگ ${d.g.st || '—'} · عیار ${formatNum(d.g.k)} · معادل ۷۵۰: ${Number(d.g.eq).toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })} گرم` + (d.g.lab ? ` · آزمایشگاه ${d.g.lab}` : '') + (d.g.pendAssay ? ' · به شرط ری (بدون تأیید آزمایشگاه)' : ''));
   if (Array.isArray(d.gp) && d.gp.length) {
     const sumW = Math.round(d.gp.reduce((s, p) => s + (+p.w || 0), 0) * 1000) / 1000;
     const sumEq = Math.round(d.gp.reduce((s, p) => s + (+p.eq || 0), 0) * 1000) / 1000;
@@ -203,7 +261,7 @@ const formatTxDescription = (t, leg2, legs) => {
     parts.push(`${toPersianDigits(d.gp.length)} قطعه آبشده · جمع ترازو ${formatNum(sumW)} گرم · جمع ۷۵۰: ${sumEq.toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })} گرم [${piecesTxt}]`);
   }
   if (d.adj) parts.push('اصلاح پس از آزمایش');
-  if (d.rev) parts.push('برگشت چک: مبلغ ردیف قبلی خنثی شد');
+  if (d.rev) parts.push('برگشت چک (مبلغ ردیف قبلی خنثی شد)');
   if (d.edOf) parts.push('ویرایش‌شده');
   if (d.to) parts.push('حواله به ' + getPersonName(d.to));
   if (d.from) parts.push('حواله از ' + getPersonName(d.from));
@@ -217,7 +275,7 @@ const formatTxDescription = (t, leg2, legs) => {
   if (d.pm) {
     const pmLbl = normalizePaymentMethod(d.pm);
     parts.push(pmLbl + (d.ck ? ' شماره ' + d.ck : '') + (d.cd ? ' · سررسید ' + formatJalaliText(d.cd) : '') +
-      (d.bn ? ' · برگشت خورد' : d.cl ? ' · وصول شد' : d.pend ? ' · در انتظار وصول (هنوز در حساب نیامده)' : ''));
+      (d.bn ? ' · برگشت‌خورده' : d.cl ? ' · وصول‌شده' : d.pend ? ' · در انتظار وصول (هنوز در مانده لحاظ نشده)' : ''));
   }
   if (d.b) parts.push('بابت ' + d.b);
   if (t.n) parts.push(t.n);

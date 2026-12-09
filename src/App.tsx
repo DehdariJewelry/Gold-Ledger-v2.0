@@ -138,8 +138,8 @@ export default function App() {
   }, [iframeReady, sendHostInfo]);
 
   useEffect(() => {
-    const minTimer = window.setTimeout(() => setMinDelayDone(true), 1050);
-    const maxTimer = window.setTimeout(() => setIframeReady(true), 2200);
+    const minTimer = window.setTimeout(() => setMinDelayDone(true), 1450);
+    const maxTimer = window.setTimeout(() => setIframeReady(true), 2500);
     return () => {
       window.clearTimeout(minTimer);
       window.clearTimeout(maxTimer);

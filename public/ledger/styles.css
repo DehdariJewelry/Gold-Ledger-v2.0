@@ -110,8 +110,8 @@ header {
 .hbar { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; perspective: 360px; }
 .brand-ico {
-  width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; display: block;
-  box-shadow: 0 3px 10px rgba(234,88,12,.32), 0 1px 3px rgba(0,0,0,.22);
+  width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; display: block;
+  box-shadow: 0 3px 10px rgba(234,88,12,.26), 0 1px 3px rgba(0,0,0,.18);
   transform-style: preserve-3d;
   animation: brandIco3d 5.5s ease-in-out infinite;
   transition: transform .25s ease, box-shadow .25s ease;
@@ -893,6 +893,33 @@ details.wdt > summary::-webkit-details-marker { display: none; }
   padding-top: 4px;
   border-top: 1px dashed var(--bd);
 }
+.mi-sum-people {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.mi-sum-people-ttl {
+  font-weight: 700;
+  color: var(--mut);
+}
+.mi-sum-person {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: var(--bg);
+}
+.mi-sum-person .mut {
+  font-weight: 500;
+  color: var(--mut);
+  font-size: 11.5px;
+}
 .mtr-row-fields {
   align-items: start;
 }
@@ -924,7 +951,7 @@ details.wdt > summary::-webkit-details-marker { display: none; }
 }
 
 .tbl-wrap { width: 100%; max-width: 100%; max-height: 68dvh; overflow: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--bd); border-radius: 10px; }
-table.rt { width: 100%; max-width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+table.rt { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.55; font-variant-numeric: tabular-nums; }
 table.rt th {
   position: sticky;
   top: 0;
@@ -946,8 +973,31 @@ table.rt td {
   border-inline-end: 1px solid color-mix(in srgb, var(--bd) 55%, transparent);
   vertical-align: top;
   text-align: start;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+table.rt td[data-label="ردیف"],
+table.rt td[data-label="ردیف / سند"],
+table.rt td[data-label="زمان"],
+table.rt td[data-label="زمان / شماره سند"],
+table.rt td[data-label="تاریخ"],
+table.rt td[data-label="تاریخ / سند"],
+table.rt td[data-label="نوع"],
+table.rt td[data-label="عملیات"],
+table.rt td[data-label="مقدار"],
+table.rt td[data-label="مقدار / اثر"],
+table.rt td[data-label="واحد"],
+table.rt td[data-label="وضعیت"],
+table.rt td[data-label="وضعیت حساب"],
+table.rt td[data-label="تعداد معامله"] {
+  white-space: nowrap;
+}
+table.rt td[data-label="جزئیات"],
+table.rt td[data-label="شرح و جزئیات"],
+table.rt td[data-label="مانده حساب پس از این سند"],
+table.rt td[data-label="مانده حساب شخص پس از این سند"] {
+  min-width: 190px;
+  white-space: normal;
 }
 table.rt tbody tr:nth-child(even) { background: color-mix(in srgb, var(--hd) 42%, transparent); }
 table.rt tbody tr:hover { background: color-mix(in srgb, var(--ac) 6%, var(--hd)); }
@@ -1246,7 +1296,7 @@ small, .wd { color: var(--mut); }
   :root { --nav: 54px; }
   header { position: static; padding: 6px 12px; flex: none; }
   .hbar { width: 100%; justify-content: space-between; }
-  .brand-ico { width: 24px; height: 24px; }
+  .brand-ico { width: 28px; height: 28px; }
   header b { font-size: 15.5px; }
   .shop-btn { max-width: 58%; min-height: 40px; padding: 4px 10px; gap: 6px; }
   .shop-kicker { font-size: 11px; line-height: 1.3; }
@@ -1379,7 +1429,14 @@ small, .wd { color: var(--mut); }
     font-size: 13px;
     line-height: 1.5;
     min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
     text-align: end;
+  }
+  table.rt td[data-label] {
+    white-space: normal;
+    min-width: 0;
   }
   table.rt td::before {
     content: attr(data-label);
@@ -1418,7 +1475,7 @@ small, .wd { color: var(--mut); }
 
 @media (max-height: 540px) {
   header { position: static; padding: 5px 12px; flex-wrap: nowrap; gap: 8px; }
-  .brand-ico { width: 24px; height: 24px; }
+  .brand-ico { width: 28px; height: 28px; }
   header b { font-size: 15px; }
   .shop-btn { min-height: 34px; padding: 3px 9px; }
   #tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }

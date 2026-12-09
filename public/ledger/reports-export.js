@@ -218,8 +218,8 @@ function buildStatementTableRowCells(r, withPerson, n) {
   const isMultiIrr = !!(legs && !leg2);
   const hasAnyBn = isMultiIrr ? legs.some(x => x.d && x.d.bn) : !!(t.d && t.d.bn);
   const pendNote = isMultiIrr
-    ? (r.partialEf ? 'بخشی از این سند (چک در انتظار وصول / برگشتی) هنوز در حساب نیامده' : (hasAnyBn ? 'برگشت خورد؛ بدون اثر در مانده' : 'در انتظار وصول؛ بدون اثر در مانده'))
-    : (t.d && t.d.bn ? 'برگشت خورد؛ بدون اثر در مانده' : 'در انتظار وصول؛ بدون اثر در مانده');
+    ? (r.partialEf ? 'بخشی از این سند (چک در انتظار وصول یا برگشت‌خورده) هنوز در مانده لحاظ نشده است' : (hasAnyBn ? 'برگشت‌خورده؛ بدون اثر در مانده' : 'در انتظار وصول؛ بدون اثر در مانده'))
+    : (t.d && t.d.bn ? 'برگشت‌خورده؛ بدون اثر در مانده' : 'در انتظار وصول؛ بدون اثر در مانده');
   const detText = (leg2 || isMultiIrr) ? buildUnifiedDocDetailLines(t, leg2, legs).join('\n') : formatTxDescription(t);
   const det = detText + (r.ef ? '' : (detText ? '\n' : '') + pendNote);
   const docTag = 'سند ' + formatTxDocNumber(t);
@@ -324,7 +324,7 @@ function buildPeriodReport(a, b, title) {
       { t: 'h', x: 'گردش دریافت و پرداخت (دریافتی‌ها و پرداختی‌های واقعی)' },
       {
         t: 'tbl',
-        cols: [{ h: 'واحد', w: 1.4 }, { h: 'دریافت شده', w: 2 }, { h: 'پرداخت شده', w: 2 }, { h: 'خالص (دریافتی − پرداختی)', w: 2.2 }],
+        cols: [{ h: 'واحد', w: 1.4 }, { h: 'دریافت‌شده', w: 2 }, { h: 'پرداخت‌شده', w: 2 }, { h: 'خالص (دریافتی − پرداختی)', w: 2.2 }],
         rows: fk.map(k => {
           const o = fl[k], n = o.i - o.o;
           return [
@@ -766,8 +766,18 @@ function buildPersonInstantBalanceReport(pid, opts) {
             const byU = {};
             doc.legs.forEach(lg => { byU[lg.u] = (byU[lg.u] || 0) + lg.v; });
             const sumParts = Object.keys(byU).map(uk => formatUnitAmount(byU[uk], uk));
-            const firstNote = doc.legs.map(lg => (lg.d && lg.d.b) || lg.n || '').filter(Boolean)[0] || '';
-            detailTxt = `${toPersianDigits(doc.legs.length)} مورد${firstNote ? ' · ' + firstNote : ''}`;
+            const recGroups = typeof summarizeMultiBatchByRecipient === 'function' ? summarizeMultiBatchByRecipient(doc.legs) : [];
+            const hasNamedRec = recGroups.some(g => g.named);
+            if (hasNamedRec) {
+              const recSummary = recGroups.map(g => {
+                const uTxt = g.unitOrder.map(uk => formatUnitAmount(g.byUnit[uk].sumAbs, uk)).join(' + ');
+                return `${g.label}: ${toPersianDigits(g.count)} مورد (${uTxt})`;
+              }).join(' | ');
+              detailTxt = `${toPersianDigits(doc.legs.length)} مورد · ${recSummary}`;
+            } else {
+              const firstNote = doc.legs.map(lg => (lg.d && lg.d.b) || lg.n || '').filter(Boolean)[0] || '';
+              detailTxt = `${toPersianDigits(doc.legs.length)} مورد${firstNote ? ' · ' + firstNote : ''}`;
+            }
             amtTxt = sumParts.join(' + ');
             const firstV = byU[Object.keys(byU)[0]] || 0;
             tone = firstV > 0 ? 'd' : firstV < 0 ? 'c' : 'm';
@@ -961,7 +971,6 @@ function renderReportHtml(m, lim) {
 function renderReportTxt(m) {
   const clean = s => String(s == null ? '' : s)
     .replace(/[\u200E\u200F]/g, '')
-    .replace(/\u200C/g, ' ')
     .replace(/\u00B7/g, ' - ')
     .replace(/\u2014/g, ' - ')
     .replace(/[■●✔✘]/g, '')

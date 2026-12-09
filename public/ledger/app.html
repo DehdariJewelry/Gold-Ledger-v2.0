@@ -8,54 +8,59 @@
 <meta name="theme-color" content="#172030" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("goldledger.theme");if(t=="dark"||t=="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <title>دفتر حساب طلافروشی</title>
-<link rel="stylesheet" href="./styles.css?v=2.585.04">
-<script defer src="./config.js?v=2.585.04"></script>
-<script defer src="./storage.js?v=2.585.04"></script>
-<script defer src="./calendar-balance.js?v=2.585.04"></script>
-<script defer src="./ui-dialogs.js?v=2.585.04"></script>
-<script defer src="./form-calculator.js?v=2.585.04"></script>
-<script defer src="./opening-balance.js?v=2.585.04"></script>
-<script defer src="./transaction-form.js?v=2.585.04"></script>
-<script defer src="./transaction-actions.js?v=2.585.04"></script>
-<script defer src="./people-checks.js?v=2.585.04"></script>
-<script defer src="./analytics.js?v=2.585.04"></script>
-<script defer src="./reports-export.js?v=2.585.04"></script>
-<script defer src="./shops.js?v=2.585.04"></script>
-<script defer src="./safe-melted.js?v=2.585.04"></script>
-<script defer src="./views.js?v=2.585.04"></script>
-<script defer src="./app-init.js?v=2.585.04"></script>
+<link rel="stylesheet" href="./styles.css?v=2.585.05">
+<script defer src="./config.js?v=2.585.05"></script>
+<script defer src="./storage.js?v=2.585.05"></script>
+<script defer src="./calendar-balance.js?v=2.585.05"></script>
+<script defer src="./ui-dialogs.js?v=2.585.05"></script>
+<script defer src="./form-calculator.js?v=2.585.05"></script>
+<script defer src="./opening-balance.js?v=2.585.05"></script>
+<script defer src="./transaction-form.js?v=2.585.05"></script>
+<script defer src="./transaction-actions.js?v=2.585.05"></script>
+<script defer src="./people-checks.js?v=2.585.05"></script>
+<script defer src="./analytics.js?v=2.585.05"></script>
+<script defer src="./reports-export.js?v=2.585.05"></script>
+<script defer src="./shops.js?v=2.585.05"></script>
+<script defer src="./safe-melted.js?v=2.585.05"></script>
+<script defer src="./views.js?v=2.585.05"></script>
+<script defer src="./app-init.js?v=2.585.05"></script>
 </head>
 <body>
 <header>
   <div class="hbar">
     <div class="brand">
-      <svg class="brand-ico" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <svg class="brand-ico" viewBox="0 0 120 120" fill="none" aria-hidden="true">
         <defs>
-          <linearGradient id="glBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="70%" stop-color="#fffaf5"/>
-            <stop offset="100%" stop-color="#ffefe0"/>
+          <linearGradient id="glOr" x1="14" y1="8" x2="106" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ffb84d"/>
+            <stop offset="45%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#d94e07"/>
           </linearGradient>
-          <linearGradient id="glOr" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#ffa94d"/>
-            <stop offset="50%" stop-color="#f97316"/>
-            <stop offset="100%" stop-color="#c2410c"/>
-          </linearGradient>
-          <linearGradient id="glOrDeep" x1="16" y1="22" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+          <linearGradient id="glOrDeep" x1="18" y1="18" x2="102" y2="108" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stop-color="#fb923c"/>
-            <stop offset="55%" stop-color="#ea580c"/>
-            <stop offset="100%" stop-color="#9a3412"/>
+            <stop offset="52%" stop-color="#ea580c"/>
+            <stop offset="100%" stop-color="#b43403"/>
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="15" fill="url(#glBg)"/>
-        <rect x="2" y="2" width="60" height="60" rx="13" stroke="url(#glOr)" stroke-opacity=".45" stroke-width="1.6"/>
-        <path d="M16 20h32" stroke="url(#glOr)" stroke-width="3.2" stroke-linecap="round"/>
-        <circle cx="32" cy="17.5" r="3" fill="url(#glOr)"/>
-        <path d="M19 20l-4.5 11h9L19 20Z" stroke="url(#glOr)" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M13 31c0 2.6 2.7 4.2 6 4.2s6-1.6 6-4.2H13Z" fill="url(#glOrDeep)"/>
-        <rect x="27" y="25" width="21" height="24" rx="3.5" fill="#ffffff" stroke="url(#glOr)" stroke-width="2.4"/>
-        <path d="M32 43v-6M37.5 43V32M43 43v-9" stroke="url(#glOrDeep)" stroke-width="2.6" stroke-linecap="round"/>
-        <polygon points="15,41 23,41 25,48 13,48" fill="url(#glOrDeep)"/>
+        <rect width="120" height="120" rx="28" fill="#ffffff"/>
+        <path d="M22.5 28L12.5 55M22.5 28L32.5 55" stroke="url(#glOr)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M10 55H35C35 63.2 29.6 68 22.5 68C15.4 68 10 63.2 10 55Z" fill="url(#glOrDeep)"/>
+        <path d="M97.5 28L87.5 55M97.5 28L107.5 55" stroke="url(#glOr)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M85 55H110C110 63.2 104.6 68 97.5 68C90.4 68 85 63.2 85 55Z" fill="url(#glOrDeep)"/>
+        <path d="M60 12V19M60 31V41" stroke="url(#glOr)" stroke-width="5" stroke-linecap="round"/>
+        <path d="M18.5 25.5H101.5" stroke="url(#glOr)" stroke-width="5.6" stroke-linecap="round"/>
+        <circle cx="60" cy="25.5" r="7.2" fill="url(#glOr)"/>
+        <circle cx="60" cy="25.5" r="3" fill="#ffffff"/>
+        <path d="M38.5 41.5C33.2 41.5 29 45.7 29 51V94C29 99.3 33.2 103.5 38.5 103.5H77.5V98.5H40C36.8 98.5 34.5 96.3 34.5 93.5C34.5 90.7 36.8 88.5 40 88.5H77.5V41.5H38.5Z" fill="url(#glOrDeep)"/>
+        <rect x="42" y="45" width="31.5" height="39" rx="3.2" fill="url(#glOr)"/>
+        <rect x="46.5" y="50.5" width="16.5" height="3.8" rx="1.9" fill="#ffffff"/>
+        <path d="M37.5 93.5H75.5" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+        <rect x="46.5" y="68" width="5.8" height="15.5" rx="1.8" fill="#ffffff"/>
+        <rect x="55.3" y="61" width="5.8" height="22.5" rx="1.8" fill="#ffffff"/>
+        <rect x="64.1" y="53.5" width="5.8" height="30" rx="1.8" fill="#ffffff"/>
+        <polygon points="70,65 100,65 112,79 85,110 58,79" fill="#ffffff"/>
+        <polygon points="72.5,68.5 97.5,68.5 107.5,79 62.5,79" fill="#ffb84d"/>
+        <polygon points="62.5,79 107.5,79 85,106.5" fill="url(#glOrDeep)"/>
       </svg>
       <b>دفتر حساب</b>
     </div>

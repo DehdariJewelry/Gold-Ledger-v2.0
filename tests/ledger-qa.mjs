@@ -4666,6 +4666,133 @@ test('T47: Instant balance non-zero filter, removed summary, optional 5/10/20 re
   assert.ok(appInitSrc.includes('initMobileKeyboardAwareLayout'));
 });
 
+test('T48: multi-item per-person breakdown (live + saved + exports), Persian TXT ZWNJ grammar & borderless logo', async () => {
+  const h = createLedgerHarness();
+  const res = await h.run(`
+    (() => {
+      LEDGER_STATE = createEmptyLedger();
+      LEDGER_STATE.cur = 'irr';
+      LEDGER_STATE.people = [
+        { id: 1, uid: 'p1', name: 'طرف معامله الف', ob: { st: 'zero' } },
+        { id: 2, uid: 'p2', name: 'طرف معامله ب', ob: { st: 'zero' } }
+      ];
+      const now = parseJalaliDate('1405/09/10') + 36000000;
+
+      // 1) Multi-money batch: 3 to شخص ۱ (100, 200, 150), 2 to شخص ۲ (50, 200), 1 to شخص ۳ (300)
+      const gId = 9001;
+      const batchLegs = [
+        { id: 1, p: 1, t: now, k: 'recv', u: 'irr', v: -100, g: gId, doc: 501, d: { pm: 'حواله بانکی', b: 'شخص ۱' } },
+        { id: 2, p: 1, t: now, k: 'recv', u: 'irr', v: -200, g: gId, doc: 501, d: { pm: 'حواله بانکی', b: 'شخص ۱' } },
+        { id: 3, p: 1, t: now, k: 'recv', u: 'irr', v: -150, g: gId, doc: 501, d: { pm: 'حواله بانکی', b: 'شخص ۱' } },
+        { id: 4, p: 1, t: now, k: 'recv', u: 'irr', v: -50,  g: gId, doc: 501, d: { pm: 'حواله بانکی', b: 'شخص ۲' } },
+        { id: 5, p: 1, t: now, k: 'recv', u: 'irr', v: -200, g: gId, doc: 501, d: { pm: 'حواله بانکی', b: 'شخص ۲' } },
+        { id: 6, p: 1, t: now, k: 'recv', u: 'irr', v: -300, g: gId, doc: 501, d: { pm: 'حواله بانکی', b: 'شخص ۳' } }
+      ];
+      batchLegs.forEach(x => LEDGER_STATE.tx.push(x));
+      sanitizeLedgerState(LEDGER_STATE);
+
+      const recGroups = summarizeMultiBatchByRecipient(batchLegs);
+      const docLines = buildUnifiedDocDetailLines(batchLegs[0], null, batchLegs);
+      const docTxt = docLines.join('\\n');
+
+      // 2) Live form summary check for multi-money
+      FORM_STATE.mode = 'recv';
+      FORM_STATE.u = 'irr';
+      FORM_STATE.multiIrr = true;
+      FORM_STATE.multiItems = [
+        { amtR: 100, pm: 'حواله بانکی', cm: 'now', b: 'شخص ۱' },
+        { amtR: 200, pm: 'حواله بانکی', cm: 'now', b: 'شخص ۱' },
+        { amtR: 150, pm: 'حواله بانکی', cm: 'now', b: 'شخص ۱' },
+        { amtR: 50,  pm: 'حواله بانکی', cm: 'now', b: 'شخص ۲' },
+        { amtR: 200, pm: 'حواله بانکی', cm: 'now', b: 'شخص ۲' },
+        { amtR: 300, pm: 'حواله بانکی', cm: 'now', b: 'شخص ۳' }
+      ];
+      byId('v-form').innerHTML = '<div id="mi_list"></div><div id="multi_irr_sum"></div>';
+      renderMultiMoneyList();
+      const liveSumHtml = byId('multi_irr_sum').innerHTML;
+
+      // 3) Statement & Instant Balance exports
+      const stmtRep = buildPersonStatementReport(1, 0, Infinity);
+      const stmtTxt = renderReportTxt(stmtRep);
+      INSTANT_BAL_ONLY_NONZERO = false;
+      INSTANT_BAL_RECENT_COUNT = 5;
+      const instRep = buildPersonInstantBalanceReport(1);
+      const instTxt = renderReportTxt(instRep);
+
+      // 4) Multi-item transfer (gold + money) per-recipient breakdown
+      const trLegs = [
+        { id: 10, p: 1, t: now + 1000, k: 'tr', u: 'g',   v: -2000, g: 9002, doc: 502, d: { to: 2, b: 'زرگر الف' } },
+        { id: 11, p: 1, t: now + 1000, k: 'tr', u: 'g',   v: -3000, g: 9002, doc: 502, d: { to: 2, b: 'زرگر الف' } },
+        { id: 12, p: 1, t: now + 1000, k: 'tr', u: 'irr', v: -500,  g: 9002, doc: 502, d: { to: 2, pm: 'حواله بانکی', b: 'زرگر ب' } }
+      ];
+      const trDocTxt = buildUnifiedDocDetailLines(trLegs[0], null, trLegs).join('\\n');
+
+      return {
+        groupCount: recGroups.length,
+        g0Count: recGroups[0].count,
+        g0Sum: recGroups[0].byUnit.irr.sumAbs,
+        g1Count: recGroups[1].count,
+        g1Sum: recGroups[1].byUnit.irr.sumAbs,
+        g2Count: recGroups[2].count,
+        g2Sum: recGroups[2].byUnit.irr.sumAbs,
+        docTxt,
+        liveSumHtml,
+        stmtTxt,
+        instTxt,
+        trDocTxt
+      };
+    })();
+  `);
+
+  assert.equal(res.groupCount, 3);
+  assert.equal(res.g0Count, 3);
+  assert.equal(res.g0Sum, 450);
+  assert.equal(res.g1Count, 2);
+  assert.equal(res.g1Sum, 250);
+  assert.equal(res.g2Count, 1);
+  assert.equal(res.g2Sum, 300);
+
+  // Saved doc details include total count (6), grand total (1,000), and all 3 recipients with counts & subtotals
+  assert.ok(res.docTxt.includes('تعداد کل ۶ مورد'));
+  assert.ok(res.docTxt.includes('۱٬۰۰۰ ریال'));
+  assert.ok(res.docTxt.includes('تفکیک به نام اشخاص'));
+  assert.ok(res.docTxt.includes('شخص ۱: ۳ مورد · جمع ۴۵۰ ریال'));
+  assert.ok(res.docTxt.includes('شخص ۲: ۲ مورد · جمع ۲۵۰ ریال'));
+  assert.ok(res.docTxt.includes('شخص ۳: ۱ مورد · جمع ۳۰۰ ریال'));
+
+  // Live form summary includes per-person breakdown
+  assert.ok(res.liveSumHtml.includes('تفکیک به نام اشخاص'));
+  assert.ok(res.liveSumHtml.includes('شخص ۱') && res.liveSumHtml.includes('۴۵۰ ریال'));
+  assert.ok(res.liveSumHtml.includes('شخص ۲') && res.liveSumHtml.includes('۲۵۰ ریال'));
+  assert.ok(res.liveSumHtml.includes('شخص ۳') && res.liveSumHtml.includes('۳۰۰ ریال'));
+
+  // Exports include breakdown AND preserve Persian half-space (ZWNJ)
+  assert.ok(res.stmtTxt.includes('شخص ۱: ۳ مورد'));
+  assert.ok(res.instTxt.includes('شخص ۱: ۳ مورد (۴۵۰ ریال)'));
+  assert.ok(res.instTxt.includes('لحظه‌ای'));
+  assert.ok(!res.instTxt.includes('لحظه ای'));
+
+  // Multi-item transfer groups gold & money by recipient
+  assert.ok(res.trDocTxt.includes('تعداد کل ۳ مورد'));
+  assert.ok(res.trDocTxt.includes('زرگر الف: ۲ مورد'));
+  assert.ok(res.trDocTxt.includes('زرگر ب: ۱ مورد'));
+
+  // Borderless logo checks
+  const rootDir = path.resolve(LEDGER_DIR, '..', '..');
+  const iconSvg = fs.readFileSync(path.join(rootDir, 'public', 'icon.svg'), 'utf8');
+  assert.ok(!iconSvg.includes('stroke="#F97316"'));
+  assert.ok(iconSvg.toLowerCase().includes('#ffffff'));
+  const splashTsx = fs.readFileSync(path.join(rootDir, 'src', 'components', 'SplashScreen.tsx'), 'utf8');
+  assert.ok(!splashTsx.includes('border-[#F97316]') && !splashTsx.includes('ring-orange'));
+  assert.ok(splashTsx.includes('gl-gem-sparkle') && splashTsx.includes('gl-orbit-ring-1'));
+
+  // Report table cells must not split short Persian words mid-word (e.g. پرداخت -> پرداخ / ت)
+  const stylesCss = fs.readFileSync(path.join(LEDGER_DIR, 'styles.css'), 'utf8');
+  assert.ok(stylesCss.includes('table.rt td[data-label="نوع"]'));
+  assert.ok(stylesCss.includes('word-break: normal;'));
+});
+
+
 
 
 

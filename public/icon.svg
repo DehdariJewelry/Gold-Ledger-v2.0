@@ -1,40 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bgWhite" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="68%" stop-color="#fffaf5" />
-      <stop offset="100%" stop-color="#ffefe0" />
+      <stop offset="100%" stop-color="#fffbf7" />
     </linearGradient>
-    <linearGradient id="rim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ff9a3c" stop-opacity="0.55" />
-      <stop offset="100%" stop-color="#ea580c" stop-opacity="0.22" />
+    <linearGradient id="orMain" x1="14" y1="8" x2="106" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffb84d" />
+      <stop offset="45%" stop-color="#f97316" />
+      <stop offset="100%" stop-color="#d94e07" />
     </linearGradient>
-    <linearGradient id="orangeMain" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffa94d" />
-      <stop offset="48%" stop-color="#f97316" />
-      <stop offset="100%" stop-color="#c2410c" />
-    </linearGradient>
-    <linearGradient id="orangeDeep" x1="16" y1="22" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+    <linearGradient id="orRich" x1="18" y1="18" x2="102" y2="108" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#fb923c" />
-      <stop offset="55%" stop-color="#ea580c" />
+      <stop offset="52%" stop-color="#ea580c" />
+      <stop offset="100%" stop-color="#b43403" />
+    </linearGradient>
+    <linearGradient id="orShine" x1="20" y1="18" x2="96" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffd89b" />
+      <stop offset="50%" stop-color="#ff8c24" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </linearGradient>
+    <linearGradient id="gemCrown" x1="62" y1="60" x2="108" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffe0a3" />
+      <stop offset="100%" stop-color="#fb923c" />
+    </linearGradient>
+    <linearGradient id="gemPav" x1="66" y1="74" x2="104" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f97316" />
       <stop offset="100%" stop-color="#9a3412" />
     </linearGradient>
-    <filter id="soft3d" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="1.8" stdDeviation="1.4" flood-color="#c2410c" flood-opacity="0.26" />
+    <filter id="drop3d" x="-10%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="3.2" stdDeviation="2.6" flood-color="#c2410c" flood-opacity="0.22" />
     </filter>
   </defs>
-  <rect width="64" height="64" rx="15" fill="url(#bg)" />
-  <rect x="1.75" y="1.75" width="60.5" height="60.5" rx="13.25" stroke="url(#rim)" stroke-width="1.5" />
-  <g filter="url(#soft3d)">
-    <!-- Minimalist precision balance beam (accounting equilibrium & gold weight) -->
-    <path d="M16 20h32" stroke="url(#orangeMain)" stroke-width="3.2" stroke-linecap="round" />
-    <circle cx="32" cy="17.5" r="3.1" fill="url(#orangeMain)" />
-    <path d="M19 20l-4.5 11h9L19 20Z" stroke="url(#orangeMain)" stroke-width="2" stroke-linejoin="round" />
-    <path d="M13 31c0 2.6 2.7 4.2 6 4.2s6-1.6 6-4.2H13Z" fill="url(#orangeDeep)" />
-    <!-- Minimal ledger & calculation columns -->
-    <rect x="27" y="25" width="21" height="24" rx="3.5" fill="#ffffff" stroke="url(#orangeMain)" stroke-width="2.4" />
-    <path d="M32 43v-6M37.5 43V32M43 43v-9" stroke="url(#orangeDeep)" stroke-width="2.6" stroke-linecap="round" />
-    <!-- Bullion ingot accent at bottom-left -->
-    <polygon points="15,41 23,41 25,48 13,48" fill="url(#orangeDeep)" />
+  <rect width="120" height="120" rx="28" fill="url(#bgWhite)" />
+  <g filter="url(#drop3d)">
+    <!-- Left Balance Pan -->
+    <path d="M22.5 28L12.5 55M22.5 28L32.5 55" stroke="url(#orMain)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M10 55H35C35 63.2 29.6 68 22.5 68C15.4 68 10 63.2 10 55Z" fill="url(#orRich)" />
+    <path d="M13 57.5H32" stroke="#ffd89b" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round" />
+    <!-- Right Balance Pan -->
+    <path d="M97.5 28L87.5 55M97.5 28L107.5 55" stroke="url(#orMain)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M85 55H110C110 63.2 104.6 68 97.5 68C90.4 68 85 63.2 85 55Z" fill="url(#orRich)" />
+    <path d="M88 57.5H107" stroke="#ffd89b" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round" />
+    <!-- Precision Balance Beam & Pivot -->
+    <path d="M60 12V19M60 31V41" stroke="url(#orMain)" stroke-width="4.8" stroke-linecap="round" />
+    <path d="M18.5 25.5H101.5" stroke="url(#orShine)" stroke-width="5.4" stroke-linecap="round" />
+    <circle cx="60" cy="25.5" r="7.2" fill="url(#orMain)" />
+    <circle cx="60" cy="25.5" r="3" fill="#ffffff" />
+    <!-- 3D Ledger Book -->
+    <path d="M38.5 41.5C33.2 41.5 29 45.7 29 51V94C29 99.3 33.2 103.5 38.5 103.5H77.5V98.5H40C36.8 98.5 34.5 96.3 34.5 93.5C34.5 90.7 36.8 88.5 40 88.5H77.5V41.5H38.5Z" fill="url(#orRich)" />
+    <path d="M40 41.5V88.5H34.5V51C34.5 45.7 36.8 41.5 40 41.5Z" fill="#7c2d12" opacity="0.22" />
+    <rect x="42" y="45" width="31.5" height="39" rx="3.2" fill="url(#orMain)" />
+    <rect x="46.5" y="50.5" width="16.5" height="3.8" rx="1.9" fill="#ffffff" />
+    <path d="M37.5 93.5H75.5" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" />
+    <!-- Ascending Precision Chart Bars -->
+    <rect x="46.5" y="68" width="5.8" height="15.5" rx="1.8" fill="#ffffff" />
+    <rect x="55.3" y="61" width="5.8" height="22.5" rx="1.8" fill="#ffffff" />
+    <rect x="64.1" y="53.5" width="5.8" height="30" rx="1.8" fill="#ffffff" />
+    <!-- Faceted 3D Orange Crystal Diamond -->
+    <polygon points="70,65 100,65 112,79 85,110 58,79" fill="#ffffff" />
+    <polygon points="72.5,68.5 97.5,68.5 107.5,79 62.5,79" fill="url(#gemCrown)" />
+    <polygon points="72.5,68.5 85,79 62.5,79" fill="#ffebc2" opacity="0.95" />
+    <polygon points="85,68.5 97.5,68.5 85,79" fill="#fb923c" />
+    <polygon points="62.5,79 107.5,79 85,106.5" fill="url(#gemPav)" />
+    <polygon points="74,79 96,79 85,106.5" fill="#fb923c" opacity="0.78" />
+    <polygon points="85,79 107.5,79 85,106.5" fill="#9a3412" opacity="0.56" />
+    <circle cx="74.5" cy="73.5" r="1.8" fill="#ffffff" opacity="0.9" />
   </g>
 </svg>
