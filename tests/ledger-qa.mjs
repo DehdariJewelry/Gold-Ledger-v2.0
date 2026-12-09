@@ -3590,7 +3590,7 @@ test('T40: Assay completion (#fs focus & delta===0), tx desc/details, search KPI
         conciseIrr2Ag,
         conciseAg2Irr,
         repStmtHasSv: repStmt.includes('معادل ۹۹۹'),
-        repInstHasSv: repInst.includes('معادل ۹۹۹'),
+        repInstNoSummary: !repInst.includes('خلاصه وضعیت'),
         repAllHasSv: repAll.includes('معادل ۹۹۹'),
         sideListHasSv: sideListHtml.includes('معادل ۹۹۹ نقره'),
         shareHasSv: shareTxt.includes('معادل ۹۹۹ نقره')
@@ -3626,7 +3626,7 @@ test('T40: Assay completion (#fs focus & delta===0), tx desc/details, search KPI
   assert.ok(res.conciseIrr2Ag.includes('تسویه تبدیل') && res.conciseIrr2Ag.includes('ساچمه / آبشده نقره (۹۹۹)') && res.conciseIrr2Ag.includes('ریال به'));
   assert.ok(res.conciseAg2Irr.includes('تسویه تبدیل') && res.conciseAg2Irr.includes('ساچمه / آبشده نقره (۹۹۹)') && res.conciseAg2Irr.includes('گرم ساچمه / آبشده نقره (۹۹۹) به'));
   assert.equal(res.repStmtHasSv, true);
-  assert.equal(res.repInstHasSv, true);
+  assert.equal(res.repInstNoSummary, true);
   assert.equal(res.repAllHasSv, true);
   assert.equal(res.sideListHasSv, true);
   assert.equal(res.shareHasSv, true);
@@ -4555,6 +4555,106 @@ test('T46: Multi-row quick repeat/blank buttons, صندوق هوشمند rename 
   assert.equal(res.hasGoldTabRenamed, true);
   assert.equal(res.hasGoldProfitSection, true);
   assert.equal(res.hasMoneyProfitSection, true);
+});
+
+test('T47: Instant balance non-zero filter, removed summary, optional 5/10/20 recent tx, Backup inside Settings & icon-first nav bar', async () => {
+  const h = createLedgerHarness();
+  const res = await h.run(`
+    (() => {
+      LEDGER_STATE = createEmptyLedger();
+      LEDGER_STATE.cur = 'irt';
+      LEDGER_STATE.people = [{ id: 1, uid: 'p1', name: 'مشتری نمونه', ob: { st: 'zero' } }];
+      const baseTs = parseJalaliDate('1405/09/01') + 36000000;
+      LEDGER_STATE.tx = [];
+      // 12 transactions: 10g gold receivable + 5M irr payable (all other units settled = 0)
+      for (let i = 1; i <= 12; i++) {
+        LEDGER_STATE.tx.push({
+          id: i,
+          g: i,
+          t: baseTs + i * 3600000,
+          p: 1,
+          k: i % 2 === 0 ? 'pay' : 'recv',
+          u: i % 2 === 0 ? 'g' : 'irr',
+          v: i % 2 === 0 ? 1000 : -1000000,
+          d: {},
+          n: 'سند شماره ' + i
+        });
+      }
+      sanitizeLedgerState(LEDGER_STATE);
+
+      // 1. Default instant balance: no خلاصه وضعیت, all units shown
+      INSTANT_BAL_ONLY_NONZERO = false;
+      INSTANT_BAL_RECENT_COUNT = 0;
+      const repAll = buildPersonInstantBalanceReport(1);
+      const repAllTxt = renderReportTxt(repAll);
+      const repAllRows = repAll.blocks.find(b => b.t === 'tbl').rows.length;
+
+      // 2. Non-zero only + last 10 transactions
+      INSTANT_BAL_ONLY_NONZERO = true;
+      INSTANT_BAL_RECENT_COUNT = 10;
+      const repNz10 = buildPersonInstantBalanceReport(1);
+      const repNz10Txt = renderReportTxt(repNz10);
+      const tbls = repNz10.blocks.filter(b => b.t === 'tbl');
+      const nzUnitRows = tbls[0] ? tbls[0].rows.length : 0;
+      const recentTxRows = tbls[1] ? tbls[1].rows.length : 0;
+      const csvRows = repNz10.csv();
+
+      // 3. Last 5 transactions check
+      INSTANT_BAL_RECENT_COUNT = 5;
+      const repNz5 = buildPersonInstantBalanceReport(1);
+      const recent5Rows = repNz5.blocks.filter(b => b.t === 'tbl')[1]?.rows.length || 0;
+
+      // 4. Instant balance UI toggle & options bar
+      ACTIVE_PERSON_ID = 1;
+      STATEMENT_BALANCE_ONLY = true;
+      const pstHtml = renderPersonStatementView();
+
+      // 5. navigateTo('bak') redirects to Settings -> bak tab with all backup controls intact
+      navigateTo('bak');
+      const viewAfterBak = ACTIVE_VIEW;
+      const setTabAfterBak = SETTINGS_TAB;
+      const setHtml = renderSettingsView();
+
+      return {
+        allHasNoSummary: !repAllTxt.includes('خلاصه وضعیت'),
+        repAllRows,
+        nzHasNoSummary: !repNz10Txt.includes('خلاصه وضعیت'),
+        nzHasNoZeroStatus: !repNz10Txt.includes('تسویه (۰)'),
+        nzUnitRows,
+        recentTxRows,
+        recent5Rows,
+        csvHasRecentHeader: csvRows.some(r => r[4] === 'نوع عملیات'),
+        pstHasSwitch: pstHtml.includes('role="switch"') && pstHtml.includes('stmt-bal-switch') && pstHtml.includes('inst-opts-bar'),
+        pstHasRecentButtons: pstHtml.includes('۵ معامله آخر') && pstHtml.includes('۱۰ معامله آخر') && pstHtml.includes('۲۰ معامله آخر'),
+        viewAfterBak,
+        setTabAfterBak,
+        setHasBackupSubtabs: setHtml.includes('پشتیبان و خروجی') && setHtml.includes('بازیابی و ادغام') && setHtml.includes('حافظه و ایمنی') && setHtml.includes('downloadShopBackup')
+      };
+    })();
+  `);
+
+  assert.equal(res.allHasNoSummary, true);
+  assert.ok(res.repAllRows > 2);
+  assert.equal(res.nzHasNoSummary, true);
+  assert.equal(res.nzHasNoZeroStatus, true);
+  assert.equal(res.nzUnitRows, 2);
+  assert.equal(res.recentTxRows, 10);
+  assert.equal(res.recent5Rows, 5);
+  assert.equal(res.csvHasRecentHeader, true);
+  assert.equal(res.pstHasSwitch, true);
+  assert.equal(res.pstHasRecentButtons, true);
+  assert.equal(res.viewAfterBak, 'set');
+  assert.equal(res.setTabAfterBak, 'bak');
+  assert.equal(res.setHasBackupSubtabs, true);
+
+  // Static contracts: app.html has 6 nav buttons (no t-bak) & CSS hides inactive tab labels and enlarges active tab icon+label
+  const appHtml = fs.readFileSync(path.join(LEDGER_DIR, 'app.html'), 'utf8');
+  assert.ok(!appHtml.includes('id="t-bak"'));
+  assert.ok(appHtml.includes('id="t-home"') && appHtml.includes('id="t-set"'));
+  const css = fs.readFileSync(path.join(LEDGER_DIR, 'styles.css'), 'utf8');
+  assert.ok(css.includes('#tabs button span { display: none; }'));
+  assert.ok(css.includes('#tabs button.on span { display: inline;'));
+  assert.ok(css.includes('#tabs > button.on svg { width: 24px; height: 24px;'));
 });
 
 

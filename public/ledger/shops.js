@@ -170,6 +170,8 @@ function resetShopSessionState(targetView) {
   if (typeof STATEMENT_TAB !== 'undefined') STATEMENT_TAB = 'debtors';
   if (typeof STMT_SELECTED_PID !== 'undefined') STMT_SELECTED_PID = 0;
   if (typeof STMT_PERSON_QUERY !== 'undefined') STMT_PERSON_QUERY = '';
+  if (typeof INSTANT_BAL_ONLY_NONZERO !== 'undefined') INSTANT_BAL_ONLY_NONZERO = false;
+  if (typeof INSTANT_BAL_RECENT_COUNT !== 'undefined') INSTANT_BAL_RECENT_COUNT = 0;
   if (typeof BACKUP_TAB !== 'undefined') BACKUP_TAB = 'save';
   if (typeof FIN_REPORT_SCOPE !== 'undefined') FIN_REPORT_SCOPE = 'all';
   ACTIVE_REPORT_DOC = null;

@@ -5,12 +5,12 @@ function renderApp() {
   if ((ACTIVE_VIEW === 'person' || ACTIVE_VIEW === 'pst') && !LEDGER_STATE.people.find(x => x.id === ACTIVE_PERSON_ID)) {
     ACTIVE_VIEW = 'people';
   }
-  ['home', 'people', 'safe', 'stmt', 'rep', 'bak', 'set'].forEach(k => {
+  ['home', 'people', 'safe', 'stmt', 'rep', 'set'].forEach(k => {
     const tabEl = byId('t-' + k);
     if (!tabEl) return;
     const isPplForm = (ACTIVE_VIEW === 'form' && (FORM_STATE.mode === 'open' || FORM_STATE.ret === 'people' || FORM_STATE.ret === 'person')) || ACTIVE_VIEW === 'openbal' || ACTIVE_VIEW === 'newperson';
     const isSafeForm = ACTIVE_VIEW === 'form' && FORM_STATE.ret === 'safe';
-    const isShopSet = ACTIVE_VIEW === 'newshop';
+    const isShopSet = ACTIVE_VIEW === 'newshop' || ACTIVE_VIEW === 'bak';
     tabEl.className = (ACTIVE_VIEW === k || ((ACTIVE_VIEW === 'person' || ACTIVE_VIEW === 'pst') && k === 'people') || (isPplForm && k === 'people') || (isSafeForm && k === 'safe') || (isShopSet && k === 'set') || (ACTIVE_VIEW === 'form' && !isPplForm && !isSafeForm && k === 'home')) ? 'on' : '';
   });
 
@@ -190,7 +190,7 @@ function initTouchGestures() {
     if (ACTIVE_VIEW === 'person') return { list: ['ops', 'ob', 'tx', 'tools'], get: () => PERSON_TAB, set: v => { PERSON_TAB = v; } };
     if (ACTIVE_VIEW === 'stmt') return STMT_TAB_BALANCE_ONLY ? null : { list: ['debtors', 'creditors'], get: () => STATEMENT_TAB, set: v => { STATEMENT_TAB = v; } };
     if (ACTIVE_VIEW === 'bak') return { list: ['save', 'restore', 'storage'], get: () => BACKUP_TAB, set: v => { BACKUP_TAB = v; } };
-    if (ACTIVE_VIEW === 'set') return { list: ['general', 'shops', 'rates', 'update'], get: () => SETTINGS_TAB, set: v => { SETTINGS_TAB = v; } };
+    if (ACTIVE_VIEW === 'set') return { list: ['general', 'shops', 'rates', 'bak', 'update'], get: () => SETTINGS_TAB, set: v => { SETTINGS_TAB = v; } };
     if (ACTIVE_VIEW === 'rep') return { list: ['per', 'daily', 'fin', 'search', 'pos', 'chq', 'log'], get: () => REPORT_TAB, set: v => { REPORT_TAB = v; } };
     return null;
   };

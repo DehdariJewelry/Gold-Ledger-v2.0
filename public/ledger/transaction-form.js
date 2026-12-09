@@ -56,6 +56,10 @@ function restoreNavSnapshot(entry) {
 
 function navigateTo(view, personId, opts) {
   opts = opts || {};
+  if (view === 'bak') {
+    SETTINGS_TAB = 'bak';
+    view = 'set';
+  }
   if (view !== 'set') SETTINGS_EDIT_LOCK = { dv: false, cw: false };
   const resolvedPid = personId || ACTIVE_PERSON_ID;
 

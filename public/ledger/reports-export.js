@@ -642,7 +642,16 @@ function buildPersonStatementReport(pid, a, b) {
   return M;
 }
 
-function buildPersonInstantBalanceReport(pid) {
+function buildPersonInstantBalanceReport(pid, opts) {
+  const options = (opts && typeof opts === 'object') ? opts : {};
+  const onlyNonZero = options.onlyNonZero !== undefined
+    ? !!options.onlyNonZero
+    : (typeof INSTANT_BAL_ONLY_NONZERO !== 'undefined' && !!INSTANT_BAL_ONLY_NONZERO);
+  const rawRecent = options.recentCount !== undefined
+    ? +options.recentCount
+    : (typeof INSTANT_BAL_RECENT_COUNT !== 'undefined' ? +INSTANT_BAL_RECENT_COUNT : 0);
+  const recentCount = [5, 10, 20].includes(rawRecent) ? rawRecent : 0;
+
   const now = Date.now();
   const p = LEDGER_STATE.people.find(x => x.id === pid) || { name: '؟' };
   const b = getPersonBalance(pid);
@@ -684,26 +693,36 @@ function buildPersonInstantBalanceReport(pid) {
   };
 
   const zeroUnitLabel = u => '۰ ' + (u[0] === 'irr' ? getCurrencyName() : (u[2] || u[1] || ''));
+  const unitsToShow = onlyNonZero
+    ? LEDGER_STATE.units.filter(u => !!(b[u[0]] || 0))
+    : LEDGER_STATE.units;
 
-  const tableRows = LEDGER_STATE.units.map((u, idx) => {
-    const code = u[0], val = b[code] || 0;
-    const tone = val > 0 ? 'd' : val < 0 ? 'c' : 'm';
-    const amtTxt = val ? formatUnitAmount(val, code) : zeroUnitLabel(u);
-    const statusTxt = val > 0
-      ? 'طلب ما (او به ما بدهکار است)'
-      : val < 0
-        ? 'بدهی ما (ما به او بدهکاریم)'
-        : 'تسویه (۰)';
-    return [
-      { x: toPersianDigits(idx + 1) },
-      { x: unitDisplayName(u), b: 1 },
-      { x: amtTxt, c: tone, b: val !== 0 ? 1 : 0 },
-      { x: statusTxt, c: tone }
-    ];
-  });
+  const tableRows = unitsToShow.length
+    ? unitsToShow.map((u, idx) => {
+        const code = u[0], val = b[code] || 0;
+        const tone = val > 0 ? 'd' : val < 0 ? 'c' : 'm';
+        const amtTxt = val ? formatUnitAmount(val, code) : zeroUnitLabel(u);
+        const statusTxt = val > 0
+          ? 'طلب ما (او به ما بدهکار است)'
+          : val < 0
+            ? 'بدهی ما (ما به او بدهکاریم)'
+            : 'تسویه (۰)';
+        return [
+          { x: toPersianDigits(idx + 1) },
+          { x: unitDisplayName(u), b: 1 },
+          { x: amtTxt, c: tone, b: val !== 0 ? 1 : 0 },
+          { x: statusTxt, c: tone }
+        ];
+      })
+    : [[
+        { x: '—', c: 'm' },
+        { x: 'همه حساب‌ها تسویه هستند', c: 'd', b: 1 },
+        { x: '۰', c: 'd' },
+        { x: 'بدون بدهی و طلب', c: 'd' }
+      ]];
 
   B.push(
-    { t: 'h', x: 'جدول مانده حساب لحظه‌ای تمام کالاها و ارزها' },
+    { t: 'h', x: onlyNonZero ? 'جدول مانده حساب لحظه‌ای اقلام دارای مانده (بدهکار / بستانکار)' : 'جدول مانده حساب لحظه‌ای تمام کالاها و ارزها' },
     {
       t: 'tbl',
       cols: [
@@ -716,26 +735,87 @@ function buildPersonInstantBalanceReport(pid) {
     }
   );
 
-  const nonZeroCount = LEDGER_STATE.units.filter(u => b[u[0]]).length;
-  const closeWt = formatWeightSummaryLine(b);
-  const closeSvWt = formatSilverWeightSummaryLine(b);
-  const closeNv = formatNetValuationLine(b);
-  const pendCount = LEDGER_STATE.tx.filter(t => t.p === pid && !t.void && t.d && t.d.pend && !t.d.cl && !t.d.bn).length;
-  const sumRows = [
-    ['اقلام دارای مانده', nonZeroCount ? toPersianDigits(nonZeroCount) + ' مورد' : { x: 'همه حساب‌ها تسویه (۰)', c: 'd' }]
-  ];
-  if (closeWt) sumRows.push(['جمع وزنی طلا و مسکوکات', { x: closeWt, c: 'm' }]);
-  if (closeSvWt) sumRows.push(['جمع وزنی نقره (۹۹۹)', { x: closeSvWt, c: 'm' }]);
-  if (closeNv) sumRows.push(['ارزش خالص با نرخ روز', { x: closeNv, c: 'm' }]);
-  if (pendCount) sumRows.push(['چک‌های معلق در انتظار وصول', { x: toPersianDigits(pendCount) + ' فقره (در مانده حساب لحاظ نشده)', c: 'w' }]);
-  B.push({ t: 'h', x: 'خلاصه وضعیت' }, { t: 'kv', rows: sumRows });
+  // بخش اختیاری: نمایش ۵، ۱۰ یا ۲۰ معامله آخر با جزئیات کامل
+  let recentDocs = [];
+  if (recentCount > 0) {
+    const activeRows = LEDGER_STATE.tx
+      .filter(t => t.p === pid && !t.void)
+      .sort((a, b2) => b2.t - a.t || b2.id - a.id);
+    const allDocs = typeof groupUnifiedDocuments === 'function'
+      ? groupUnifiedDocuments(activeRows)
+      : activeRows.map(t => ({ primary: t, legs: [t], isUnified: false, isMultiBatch: false }));
+    recentDocs = allDocs.slice(0, recentCount);
+
+    const recentRows = recentDocs.length
+      ? recentDocs.map((doc, idx) => {
+          const t = doc.main || (doc.legs && doc.legs[0]) || doc;
+          const docCode = typeof formatTxDocNumber === 'function' ? formatTxDocNumber(t) : String(t.doc || t.id);
+          const dateCol = `${toPersianDigits(formatJalaliIso(t.t))} ${toPersianDigits(formatTimeHm(t.t))} · سند ${docCode}`;
+          const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
+          let detailTxt = '';
+          let amtTxt = '';
+          let tone = 'm';
+          if (doc.isUnified && doc.itemLeg && doc.moneyLeg) {
+            const itemTxt = formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u);
+            const moneyTxt = formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr');
+            const desc = typeof formatTxDescription === 'function' ? formatTxDescription(doc.moneyLeg) : (t.n || '');
+            detailTxt = `${getUnitMeta(doc.itemLeg.u)[1]} (${itemTxt})${desc ? ' · ' + desc : ''}`;
+            amtTxt = `${itemTxt} ⇄ ${moneyTxt}`;
+            tone = doc.moneyLeg.v > 0 ? 'd' : doc.moneyLeg.v < 0 ? 'c' : 'm';
+          } else if (doc.isMultiBatch && Array.isArray(doc.legs) && doc.legs.length > 1) {
+            const byU = {};
+            doc.legs.forEach(lg => { byU[lg.u] = (byU[lg.u] || 0) + lg.v; });
+            const sumParts = Object.keys(byU).map(uk => formatUnitAmount(byU[uk], uk));
+            const firstNote = doc.legs.map(lg => (lg.d && lg.d.b) || lg.n || '').filter(Boolean)[0] || '';
+            detailTxt = `${toPersianDigits(doc.legs.length)} مورد${firstNote ? ' · ' + firstNote : ''}`;
+            amtTxt = sumParts.join(' + ');
+            const firstV = byU[Object.keys(byU)[0]] || 0;
+            tone = firstV > 0 ? 'd' : firstV < 0 ? 'c' : 'm';
+          } else {
+            const desc = typeof formatTxDescription === 'function' ? formatTxDescription(t) : (t.n || '');
+            detailTxt = `${getUnitMeta(t.u)[1]}${desc ? ' · ' + desc : ''}`;
+            const eff = isEffectiveTx(t);
+            amtTxt = formatUnitAmount(t.v, t.u) + (!eff ? ' (بدون اثر)' : '');
+            tone = !eff ? 'w' : (t.v > 0 ? 'd' : t.v < 0 ? 'c' : 'm');
+          }
+          return [
+            { x: toPersianDigits(idx + 1) },
+            { x: dateCol },
+            { x: kindLbl, b: 1 },
+            { x: detailTxt || '—' },
+            { x: amtTxt, c: tone, b: 1 }
+          ];
+        })
+      : [[
+          { x: '—', c: 'm' },
+          { x: '—', c: 'm' },
+          { x: '—', c: 'm' },
+          { x: 'معامله‌ای برای این شخص ثبت نشده است.', c: 'm' },
+          { x: '—', c: 'm' }
+        ]];
+
+    B.push(
+      { t: 'h', x: `جزئیات ${toPersianDigits(recentDocs.length || recentCount)} معامله آخر` },
+      {
+        t: 'tbl',
+        cols: [
+          { h: 'ردیف', w: 0.5 },
+          { h: 'تاریخ / سند', w: 1.75 },
+          { h: 'عملیات', w: 1.05 },
+          { h: 'شرح و جزئیات', w: 2.55 },
+          { h: 'مقدار / اثر', w: 1.95 }
+        ],
+        rows: recentRows
+      }
+    );
+  }
 
   M.csv = () => {
     const shop = getActiveShop().name;
     const cr = [
       ['ردیف', 'مغازه', 'نام شخص', 'تاریخ شمسی', 'ساعت', 'کالا / واحد', 'واحد اندازه‌گیری', 'مقدار خالص', 'بدهکار (طلب ما)', 'بستانکار (بدهی ما)', 'وضعیت حساب']
     ];
-    LEDGER_STATE.units.forEach((u, idx) => {
+    unitsToShow.forEach((u, idx) => {
       const code = u[0], val = b[code] || 0;
       const csvVal = val ? csvFormatValue(val, code) : 0;
       cr.push([
@@ -752,6 +832,28 @@ function buildPersonInstantBalanceReport(pid) {
         val ? formatBalanceDirection(val) : 'تسویه (۰)'
       ]);
     });
+    if (recentCount > 0 && recentDocs.length) {
+      cr.push([]);
+      cr.push(['ردیف', 'شماره سند', 'تاریخ شمسی', 'ساعت', 'نوع عملیات', 'شرح و جزئیات', 'مقدار / اثر']);
+      recentDocs.forEach((doc, idx) => {
+        const t = doc.main || (doc.legs && doc.legs[0]) || doc;
+        const docCode = typeof formatTxDocNumber === 'function' ? formatTxDocNumber(t) : String(t.doc || t.id);
+        const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
+        const desc = typeof formatTxDescription === 'function' ? formatTxDescription(t) : (t.n || '');
+        const amt = (doc.isUnified && doc.itemLeg && doc.moneyLeg)
+          ? `${formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u)} / ${formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr')}`
+          : formatUnitAmount(t.v, t.u);
+        cr.push([
+          idx + 1,
+          docCode,
+          formatJalaliIso(t.t),
+          formatTimeHm(t.t),
+          kindLbl,
+          csvCleanValue(getUnitMeta(t.u)[1] + (desc ? ' - ' + desc : '')),
+          csvCleanValue(amt)
+        ]);
+      });
+    }
     return cr;
   };
   return M;

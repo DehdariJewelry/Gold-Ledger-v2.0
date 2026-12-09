@@ -815,6 +815,8 @@ function renderStatementSideList(sign) {
 
 let STATEMENT_BALANCE_ONLY = false;
 let STMT_TAB_BALANCE_ONLY = false;
+let INSTANT_BAL_ONLY_NONZERO = false;
+let INSTANT_BAL_RECENT_COUNT = 0;
 let STMT_SELECTED_PID = 0;
 let STMT_PERSON_QUERY = '';
 
@@ -829,6 +831,51 @@ function toggleStatementTabBalanceOnly() {
     STMT_SELECTED_PID = 0;
   }
   renderApp();
+}
+
+function toggleInstantBalNonZero() {
+  INSTANT_BAL_ONLY_NONZERO = !INSTANT_BAL_ONLY_NONZERO;
+  renderApp();
+}
+
+function setInstantBalRecentCount(n) {
+  const v = [0, 5, 10, 20].includes(+n) ? +n : 0;
+  INSTANT_BAL_RECENT_COUNT = v;
+  renderApp();
+}
+
+function renderInstantBalToggleHtml(isOn, onclickExpr) {
+  return `<button type="button" class="stmt-bal-tog${isOn ? ' on' : ''}" role="switch" aria-checked="${isOn ? 'true' : 'false'}" onclick="${onclickExpr}">
+    <span class="stmt-bal-info">
+      <span class="stmt-bal-title">حالت مانده حساب لحظه‌ای</span>
+      <small class="stmt-bal-sub">${isOn ? 'فعال — نمایش و خروجی مانده لحظه‌ای فعلی' : 'غیرفعال — برای دریافت مانده لحظه‌ای بزنید'}</small>
+    </span>
+    <span class="stmt-bal-state">
+      <span class="stmt-bal-badge">${isOn ? '● فعال' : 'غیرفعال'}</span>
+      <span class="stmt-bal-switch" aria-hidden="true"><span class="stmt-bal-knob"></span></span>
+    </span>
+  </button>`;
+}
+
+function renderInstantBalanceOptionsBar() {
+  const recentDefs = [
+    [0, 'بدون معامله'],
+    [5, '۵ معامله آخر'],
+    [10, '۱۰ معامله آخر'],
+    [20, '۲۰ معامله آخر']
+  ];
+  return `<div class="inst-opts-bar">
+    <div class="inst-opts-row">
+      <button type="button" class="inst-nz-btn${INSTANT_BAL_ONLY_NONZERO ? ' on' : ''}" role="switch" aria-checked="${INSTANT_BAL_ONLY_NONZERO ? 'true' : 'false'}" onclick="toggleInstantBalNonZero()">
+        <span>فقط اقلام دارای مانده (بدهکار / بستانکار)</span>
+        <span class="inst-nz-pill">${INSTANT_BAL_ONLY_NONZERO ? 'فعال — بدون تسویه‌شده‌ها' : 'خاموش — همه کالاها'}</span>
+      </button>
+    </div>
+    <div class="inst-opts-recent">
+      <span class="inst-opts-lbl">افزودن معاملات آخر با جزئیات به خروجی:</span>
+      <div class="inst-recent-chips">${recentDefs.map(([n, lbl]) => `<button type="button" class="chip${INSTANT_BAL_RECENT_COUNT === n ? ' on' : ''}" onclick="setInstantBalRecentCount(${n})">${lbl}</button>`).join('')}</div>
+    </div>
+  </div>`;
 }
 
 function selectStatementPerson(pid) {
@@ -851,7 +898,7 @@ function renderStatementView() {
   if (STMT_TAB_BALANCE_ONLY) {
     const p = STMT_SELECTED_PID ? LEDGER_STATE.people.find(x => x.id === STMT_SELECTED_PID) : null;
     if (!p) STMT_SELECTED_PID = 0;
-    const togBtn = `<button type="button" class="stmt-bal-tog on" onclick="toggleStatementTabBalanceOnly()"><span>مانده حساب</span><span class="stmt-bal-badge">فعال — فقط مانده لحظه‌ای</span></button>`;
+    const togBtn = renderInstantBalToggleHtml(true, 'toggleStatementTabBalanceOnly()');
     if (!p) {
       ACTIVE_REPORT_DOC = null;
       const listHtml = buildCategorizedPeopleHtml({
@@ -882,6 +929,7 @@ function renderStatementView() {
     return `<div class="mob-pane">
       <div class="top"><h2>مانده حساب — ${escapeHtml(p.name)}</h2><button type="button" class="sm" onclick="STMT_SELECTED_PID=0;renderApp()">تغییر شخص</button></div>
       ${togBtn}
+      ${renderInstantBalanceOptionsBar()}
       ${renderExportToolbarHtml()}
       <div class="mob-scroll">${renderLegendHtml()}${renderReportHtml(m)}</div>
     </div>`;
@@ -898,7 +946,7 @@ function renderStatementView() {
   };
   return `<div class="mob-pane">
     <div class="top"><h2>صورتحساب</h2>${renderLegendHtml()}</div>
-    <button type="button" class="stmt-bal-tog" onclick="toggleStatementTabBalanceOnly()"><span>مانده حساب</span><span class="stmt-bal-badge">خاموش</span></button>
+    ${renderInstantBalToggleHtml(false, 'toggleStatementTabBalanceOnly()')}
     ${renderExportToolbarHtml()}
     <div class="subtabs">
       <button type="button" class="${STATEMENT_TAB === 'debtors' ? 'on' : ''}" onclick="STATEMENT_TAB='debtors';renderApp()">بدهکاران (طلب ما)</button>
@@ -924,7 +972,7 @@ const formatDateRangeSuffix = (a, b) => (formatJalaliIso(a) + '_' + formatTimeHm
 function renderPersonStatementView() {
   const p = LEDGER_STATE.people.find(x => x.id === ACTIVE_PERSON_ID);
   if (!p) return '<div class="card"><small>شخص مورد نظر پیدا نشد.</small></div>';
-  const togBtn = `<button type="button" class="stmt-bal-tog${STATEMENT_BALANCE_ONLY ? ' on' : ''}" onclick="toggleStatementBalanceOnly()"><span>مانده حساب</span><span class="stmt-bal-badge">${STATEMENT_BALANCE_ONLY ? 'فعال — فقط مانده لحظه‌ای' : 'خاموش'}</span></button>`;
+  const togBtn = renderInstantBalToggleHtml(STATEMENT_BALANCE_ONLY, 'toggleStatementBalanceOnly()');
 
   if (STATEMENT_BALANCE_ONLY) {
     const m = buildPersonInstantBalanceReport(ACTIVE_PERSON_ID);
@@ -937,7 +985,7 @@ function renderPersonStatementView() {
         range: 'لحظه‌ای — ' + formatJalaliFull(Date.now()) + ' ساعت ' + toPersianDigits(formatTimeHm(Date.now()))
       })
     };
-    return `<div class="mob-pane"><div class="top"><button class="sm" onclick="goBackOneStep(false)">بازگشت</button><h2>مانده حساب — ${escapeHtml(p.name)}</h2></div>${togBtn}${renderExportToolbarHtml()}<div class="mob-scroll">${renderLegendHtml()}${renderReportHtml(m)}</div></div>`;
+    return `<div class="mob-pane"><div class="top"><button class="sm" onclick="goBackOneStep(false)">بازگشت</button><h2>مانده حساب — ${escapeHtml(p.name)}</h2></div>${togBtn}${renderInstantBalanceOptionsBar()}${renderExportToolbarHtml()}<div class="mob-scroll">${renderLegendHtml()}${renderReportHtml(m)}</div></div>`;
   }
 
   const o = REPORT_PERIODS.pst, r = getPeriodRange(o), m = buildPersonStatementReport(ACTIVE_PERSON_ID, r[0], r[1]);
@@ -2050,12 +2098,12 @@ function renderReportsView() {
   </div>`;
 }
 
-function renderBackupView() {
+function renderBackupContentHtml() {
   let lb = null;
   try { lb = JSON.parse(localStorage.getItem(getShopBackupKey()) || 'null'); } catch (e) {}
   const last = getMinMaxTimestamps(LEDGER_STATE.tx).last, kb = Math.round(JSON.stringify(LEDGER_STATE).length * 2 / 1024);
 
-  const tabs = `<div class="subtabs">
+  const tabs = `<div class="safe-subnav" style="margin-bottom:8px">
     <button type="button" class="${BACKUP_TAB === 'save' ? 'on' : ''}" onclick="BACKUP_TAB='save';renderApp()">پشتیبان و خروجی</button>
     <button type="button" class="${BACKUP_TAB === 'restore' ? 'on' : ''}" onclick="BACKUP_TAB='restore';renderApp()">بازیابی و ادغام</button>
     <button type="button" class="${BACKUP_TAB === 'storage' ? 'on' : ''}" onclick="BACKUP_TAB='storage';renderApp()">حافظه و ایمنی</button>
@@ -2063,8 +2111,7 @@ function renderBackupView() {
 
   let body = '';
   if (BACKUP_TAB === 'save') {
-    body = `<div class="mob-scroll">
-      <div class="kpi2 kpi4">
+    body = `<div class="kpi2 kpi4">
         <div class="kpi2-box"><small>اشخاص مغازه</small><b class="num">${formatNum(LEDGER_STATE.people.length)} نفر</b></div>
         <div class="kpi2-box"><small>تراکنش‌ها</small><b class="num">${formatNum(LEDGER_STATE.tx.length)} ردیف</b></div>
         <div class="kpi2-box"><small>آخرین تراکنش</small><b class="num">${last ? toPersianDigits(formatJalaliTimestamp(last)) : '—'}</b></div>
@@ -2074,27 +2121,26 @@ function renderBackupView() {
         <div class="card"><div class="lbl">دانلود پشتیبان کامل مغازه (JSON)</div><p class="hint">همه اطلاعات مغازه «${escapeHtml(getActiveShop().name)}» با کد کنترل SHA-256 ذخیره می‌شود.</p><button class="pri wide" onclick="downloadShopBackup()">دانلود فایل پشتیبان (JSON)</button></div>
         <div class="card"><div class="lbl">خروجی اکسل و جدول مالی (CSV)</div><p class="hint">خروجی استاندارد اکسل و مهاجرت تراکنش‌ها و مانده حساب‌های مغازه فعلی با فرمت CSV.</p><div class="duo"><button onclick="exportAllTransactionsCsv()">خروجی تراکنش‌ها (CSV)</button><button onclick="exportAllBalancesCsv()">خروجی مانده اشخاص (CSV)</button></div></div>
         <div class="card"><div class="lbl">مهاجرت یکپارچه همه مغازه‌ها (JSON)</div><p class="hint">تمامی ${formatNum(SHOPS_REGISTRY.shops.length)} مغازه و اطلاعات آن‌ها را در یک فایل پشتیبان برای انتقال به دستگاه جدید خروجی می‌گیرد.</p><button class="wide" onclick="downloadAllShopsBackup()">دانلود بسته مهاجرت کل مغازه‌ها (JSON)</button></div>
-      </div>
-    </div>`;
+      </div>`;
   } else if (BACKUP_TAB === 'restore') {
-    body = `<div class="mob-scroll">
-      <div class="cards-grid">
+    body = `<div class="cards-grid">
         <div class="card"><div class="lbl">بررسی سلامت فایل پشتیبان</div><p class="hint">بدون تغییر اطلاعات، کد کنترل و تعداد رکوردها را بررسی می‌کند.</p><label class="btn">انتخاب فایل برای بررسی (JSON)<input type="file" accept=".json" onchange="verifyBackupFile(event)" hidden></label></div>
         <div class="card"><div class="lbl">بازیابی و مهاجرت کامل (JSON)</div><p class="hint">پشتیبان تک‌مغازه فقط «${escapeHtml(getActiveShop().name)}» و بسته مهاجرت همه مغازه‌ها را جایگزین می‌کند.</p><label class="btn">بازیابی از فایل پشتیبان (JSON)<input type="file" accept=".json" onchange="importRestoreBackup(event)" hidden></label></div>
         <div class="card"><div class="lbl">ادغام با دستگاه دیگر (JSON)</div><p class="hint">تراکنش‌های جدید را اضافه می‌کند و چیزی پاک نمی‌شود.</p><label class="btn">ادغام فایل پشتیبان (JSON)<input type="file" accept=".json" onchange="importMergeBackup(event)" hidden></label></div>
         <div class="card"><div class="lbl">درون‌ریزی و مهاجرت از فایل CSV</div><p class="hint">فایل CSV خروجی دفتر حساب یا اکسل را خوانده و اشخاص و تراکنش‌ها را به مغازه «${escapeHtml(getActiveShop().name)}» اضافه می‌کند.</p><label class="btn">انتخاب و درون‌ریزی فایل CSV<input type="file" accept=".csv,text/csv" onchange="importCsvBackupFile(event)" hidden></label></div>
-      </div>
-    </div>`;
+      </div>`;
   } else {
-    body = `<div class="mob-scroll">
-      <div class="cards-grid">
+    body = `<div class="cards-grid">
         <div class="card"><div class="lbl">محل و حجم ذخیره‌سازی</div><p class="hint">اطلاعات مغازه «${escapeHtml(getActiveShop().name)}» به‌صورت محلی و آفلاین ذخیره می‌شود (${ACTIVE_IDB ? 'IndexedDB: ' + escapeHtml(getShopDbName()) : 'حافظه مرورگر'}).</p><div class="b"><span>حجم مصرفی فعلی</span><b class="num">${formatNum(kb)} کیلوبایت${ACTIVE_IDB ? '' : ' (' + formatNum(Math.round(kb / 50)) + '٪)'}</b></div></div>
         ${getLegacySafetyKeys().length ? `<div class="card"><div class="lbl">نسخه‌های ایمنی قدیمی (${formatNum(getLegacySafetyKeys().length)} مورد)</div><p class="hint">نسخه‌های اضطراری بازمانده از ارتقا که در صورت نیاز قابل پاک‌سازی هستند.</p><button class="bad wide" onclick="clearLegacySafetyKeys()">پاک کردن نسخه‌های ایمنی قدیمی</button></div>` : '<div class="card"><small>هیچ نسخه ایمنی اضافی یا قدیمی در حافظه وجود ندارد.</small></div>'}
-      </div>
-    </div>`;
+      </div>`;
   }
 
-  return `<div class="mob-pane"><div class="top"><h2>پشتیبان‌گیری <small style="font-weight:700">(${escapeHtml(getActiveShop().name)})</small></h2></div>${tabs}${body}</div>`;
+  return `<div class="mob-scroll">${tabs}${body}</div>`;
+}
+
+function renderBackupView() {
+  return `<div class="mob-pane"><div class="top"><h2>پشتیبان‌گیری <small style="font-weight:700">(${escapeHtml(getActiveShop().name)})</small></h2></div>${renderBackupContentHtml()}</div>`;
 }
 
 let SETTINGS_EDIT_LOCK = { dv: false, cw: false };
@@ -2226,6 +2272,7 @@ function renderSettingsView() {
     <button type="button" class="${SETTINGS_TAB === 'general' ? 'on' : ''}" onclick="SETTINGS_TAB='general';renderApp()">ظاهر و نمایش</button>
     <button type="button" class="${SETTINGS_TAB === 'shops' ? 'on' : ''}" onclick="SETTINGS_TAB='shops';renderApp()">مغازه‌ها (${formatNum(SHOPS_REGISTRY.shops.length)})</button>
     <button type="button" class="${SETTINGS_TAB === 'rates' ? 'on' : ''}" onclick="SETTINGS_TAB='rates';renderApp()">محاسبات</button>
+    <button type="button" class="${SETTINGS_TAB === 'bak' ? 'on' : ''}" onclick="SETTINGS_TAB='bak';renderApp()">پشتیبان‌گیری</button>
     <button type="button" class="${SETTINGS_TAB === 'update' ? 'on' : ''}" onclick="SETTINGS_TAB='update';renderApp()">بروزرسانی</button>
   </div>`;
 
@@ -2331,6 +2378,8 @@ function renderSettingsView() {
         <div class="calc-body">${archList.map(p => `<div class="r"><span>${escapeHtml(p.name)}</span><button type="button" class="sm" onclick="unarchivePerson(${p.id})">بازگردانی</button></div>`).join('')}</div>
       </details>` : '') +
     `</div>`;
+  } else if (SETTINGS_TAB === 'bak') {
+    body = renderBackupContentHtml();
   } else {
     body = `<div class="mob-scroll">
       ${window.parent && window.parent !== window
