@@ -867,8 +867,8 @@ function renderInstantBalanceOptionsBar() {
   return `<div class="inst-opts-bar">
     <div class="inst-opts-row">
       <button type="button" class="inst-nz-btn${INSTANT_BAL_ONLY_NONZERO ? ' on' : ''}" role="switch" aria-checked="${INSTANT_BAL_ONLY_NONZERO ? 'true' : 'false'}" onclick="toggleInstantBalNonZero()">
-        <span>فقط اقلام دارای مانده (بدهکار / بستانکار)</span>
-        <span class="inst-nz-pill">${INSTANT_BAL_ONLY_NONZERO ? 'فعال — بدون تسویه‌شده‌ها' : 'خاموش — همه کالاها'}</span>
+        <span>فقط نمایش موارد دارای مانده (بدهکار / بستانکار)</span>
+        <span class="inst-nz-pill">${INSTANT_BAL_ONLY_NONZERO ? '● فعال — بدون تسویه‌شده‌ها' : 'خاموش — همه کالاها'}</span>
       </button>
     </div>
     <div class="inst-opts-recent">

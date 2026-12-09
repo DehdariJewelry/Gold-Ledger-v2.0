@@ -4647,14 +4647,23 @@ test('T47: Instant balance non-zero filter, removed summary, optional 5/10/20 re
   assert.equal(res.setTabAfterBak, 'bak');
   assert.equal(res.setHasBackupSubtabs, true);
 
-  // Static contracts: app.html has 6 nav buttons (no t-bak) & CSS hides inactive tab labels and enlarges active tab icon+label
+  // Static contracts: app.html has 6 nav buttons (no t-bak), desktop shows all labels, mobile hides inactive labels & enlarges active, keyboard-aware layout present
   const appHtml = fs.readFileSync(path.join(LEDGER_DIR, 'app.html'), 'utf8');
   assert.ok(!appHtml.includes('id="t-bak"'));
   assert.ok(appHtml.includes('id="t-home"') && appHtml.includes('id="t-set"'));
   const css = fs.readFileSync(path.join(LEDGER_DIR, 'styles.css'), 'utf8');
-  assert.ok(css.includes('#tabs button span { display: none; }'));
-  assert.ok(css.includes('#tabs button.on span { display: inline;'));
+  assert.ok(css.includes('#tabs button span { display: inline; }'));
+  assert.ok(css.includes('#tabs > button span {\n    display: none;') || css.includes('#tabs > button span {\r\n    display: none;'));
+  assert.ok(css.includes('#tabs > button.on span { display: inline;'));
   assert.ok(css.includes('#tabs > button.on svg { width: 24px; height: 24px;'));
+  assert.ok(css.includes('body.kbd-open #tabs'));
+
+  const viewsSrc = fs.readFileSync(path.join(LEDGER_DIR, 'views.js'), 'utf8');
+  assert.ok(viewsSrc.includes('فقط نمایش موارد دارای مانده (بدهکار / بستانکار)'));
+  const safeSrc = fs.readFileSync(path.join(LEDGER_DIR, 'safe-melted.js'), 'utf8');
+  assert.ok(safeSrc.includes('if (lot.remCount <= 0) return false;'));
+  const appInitSrc = fs.readFileSync(path.join(LEDGER_DIR, 'app-init.js'), 'utf8');
+  assert.ok(appInitSrc.includes('initMobileKeyboardAwareLayout'));
 });
 
 

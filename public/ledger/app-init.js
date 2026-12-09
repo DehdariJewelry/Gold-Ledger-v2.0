@@ -354,6 +354,54 @@ window.addEventListener('beforeunload', e => {
   }
 });
 
+function initMobileKeyboardAwareLayout() {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
+  const isEditable = el => {
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toUpperCase();
+    if (tag === 'TEXTAREA') return !el.readOnly && !el.disabled;
+    if (tag === 'INPUT') {
+      const tp = String(el.type || 'text').toLowerCase();
+      if (['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color', 'hidden'].includes(tp)) return false;
+      return !el.readOnly && !el.disabled;
+    }
+    return false;
+  };
+  let blurTimer = 0;
+  const syncViewport = () => {
+    const narrow = window.innerWidth <= 700;
+    const vv = window.visualViewport;
+    const activeEditable = isEditable(document.activeElement);
+    const vvHeight = vv && vv.height ? Math.round(vv.height) : window.innerHeight;
+    const shrunk = vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82;
+    const kbdOpen = narrow && (shrunk || activeEditable);
+    document.body.classList.toggle('kbd-open', !!kbdOpen);
+    if (kbdOpen && vvHeight > 180) {
+      document.documentElement.style.setProperty('--vvh', vvHeight + 'px');
+    } else {
+      document.documentElement.style.removeProperty('--vvh');
+    }
+  };
+  document.addEventListener('focusin', e => {
+    clearTimeout(blurTimer);
+    syncViewport();
+    if (window.innerWidth <= 700 && isEditable(e.target)) {
+      setTimeout(() => {
+        try { e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) {}
+      }, 120);
+    }
+  }, true);
+  document.addEventListener('focusout', () => {
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(syncViewport, 120);
+  }, true);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewport);
+  }
+  window.addEventListener('resize', syncViewport);
+}
+
 registerStandaloneNavListener();
 initTouchGestures();
+initMobileKeyboardAwareLayout();
 Promise.resolve(bootApp()).catch(() => { try { startLocalStorageMode(); } catch (e) {} });

@@ -1711,7 +1711,8 @@ function buildSafeMeltedLotsHtml(inv) {
   const dp = getDisplayDecimals();
   const qNorm = typeof normalizeSearchText === 'function' ? normalizeSearchText(SAFE_SEARCH_Q) : SAFE_SEARCH_Q.trim().toLowerCase();
   const filteredLots = inv.lots.filter(lot => {
-    if (SAFE_ONLY_IN_STOCK && lot.remCount <= 0 && !(lot.unmatchedOutW > 0)) return false;
+    // در بخش «قطعه‌های موجود» فقط قطعاتی نمایش داده می‌شوند که هم‌اکنون در صندوق موجود هستند
+    if (lot.remCount <= 0) return false;
     if (!qNorm) return true;
     const hay = normalizeSearchText([
       lot.st,
@@ -2092,9 +2093,6 @@ function renderSafeMeltedTab(inv) {
   const searchBarHtml = `<div class="card safe-search-bar" style="padding:10px 12px">
     <input id="sf_search" style="flex:1 1 160px;min-width:0" placeholder="جستجو بر اساس شماره انگ، آزمایشگاه، عیار یا شخص..." value="${escapeHtml(SAFE_SEARCH_Q)}" oninput="onSafeMeltedSearchInput(this.value)">
     <button type="button" class="sm" id="sf_search_clr" style="${SAFE_SEARCH_Q ? '' : 'display:none'}" onclick="clearSafeSearch()">پاک کردن</button>
-    ${SAFE_MELTED_SECTION === 'stock'
-      ? `<button type="button" class="chip${SAFE_ONLY_IN_STOCK ? ' on' : ''}" onclick="SAFE_ONLY_IN_STOCK=!SAFE_ONLY_IN_STOCK;renderApp()">${SAFE_ONLY_IN_STOCK ? 'فقط موجودها' : 'همه (با تسویه‌شده)'}</button>`
-      : ''}
   </div>`;
 
   let sectionHtml = '';
