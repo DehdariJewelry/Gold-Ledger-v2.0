@@ -760,15 +760,15 @@ function buildPersonInstantBalanceReport(pid, opts) {
           let detailTxt = '';
           let amtTxt = '';
           let tone = 'm';
-          if (doc.isUnified && doc.itemLeg && doc.moneyLeg) {
-            const itemTxt = formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u);
-            const moneyTxt = formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr');
+          if (doc.leg2) {
+            const itemTxt = formatUnitAmount(Math.abs(doc.leg2.v), doc.leg2.u);
+            const moneyTxt = formatUnitAmount(Math.abs(t.v), t.u);
             const desc = typeof buildUnifiedDocDetailLines === 'function'
-              ? buildUnifiedDocDetailLines(doc.moneyLeg, doc.itemLeg, null, { customerSafe: true }).join('\n')
-              : (typeof formatTxDescription === 'function' ? formatTxDescription(doc.moneyLeg, null, null, { customerSafe: true }) : (t.n || ''));
-            detailTxt = desc || `${getUnitMeta(doc.itemLeg.u)[1]} (${itemTxt})`;
+              ? buildUnifiedDocDetailLines(t, doc.leg2, null, { customerSafe: true }).join('\n')
+              : (typeof formatTxDescription === 'function' ? formatTxDescription(t, doc.leg2, null, { customerSafe: true }) : (t.n || ''));
+            detailTxt = desc || `${getUnitMeta(doc.leg2.u)[1]} (${itemTxt})`;
             amtTxt = `${itemTxt} ⇄ ${moneyTxt}`;
-            tone = doc.moneyLeg.v > 0 ? 'd' : doc.moneyLeg.v < 0 ? 'c' : 'm';
+            tone = t.v > 0 ? 'd' : t.v < 0 ? 'c' : 'm';
           } else if (doc.isMultiBatch && Array.isArray(doc.legs) && doc.legs.length > 1) {
             const byU = {};
             doc.legs.forEach(lg => { byU[lg.u] = (byU[lg.u] || 0) + lg.v; });
@@ -790,7 +790,8 @@ function buildPersonInstantBalanceReport(pid, opts) {
             tone = !eff ? 'w' : (t.v > 0 ? 'd' : t.v < 0 ? 'c' : 'm');
           }
           const afterKey = (doc.lastLeg && doc.lastLeg.id) || (doc.legs && doc.legs.length ? doc.legs[doc.legs.length - 1].id : t.id);
-          const afterCell = makeBalanceCell(afMap[afterKey] || {});
+          const afEntry = afMap[afterKey];
+          const afterCell = makeBalanceCell((afEntry && afEntry.after) ? afEntry.after : {});
           return [
             { x: toPersianDigits(idx + 1) },
             { x: dateCol },
@@ -859,11 +860,14 @@ function buildPersonInstantBalanceReport(pid, opts) {
         const desc = (doc.isMultiBatch && Array.isArray(doc.legs) && doc.legs.length > 1 && typeof buildUnifiedDocDetailLines === 'function')
           ? buildUnifiedDocDetailLines(t, null, doc.legs, { customerSafe: true }).join(' | ')
           : (typeof formatTxDescription === 'function' ? formatTxDescription(t, null, null, { customerSafe: true }) : (t.n || ''));
-        const amt = (doc.isUnified && doc.itemLeg && doc.moneyLeg)
-          ? `${formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u)} / ${formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr')}`
-          : formatUnitAmount(t.v, t.u);
+        const amt = doc.leg2
+          ? `${formatUnitAmount(Math.abs(doc.leg2.v), doc.leg2.u)} / ${formatUnitAmount(Math.abs(t.v), t.u)}`
+          : (doc.isMultiBatch && Array.isArray(doc.legs) && doc.legs.length > 1
+              ? summarizeMultiBatchByUnit(doc.legs).map(us => formatUnitAmount(us.sumSigned, us.u)).join(' + ')
+              : formatUnitAmount(t.v, t.u));
         const afterKey = (doc.lastLeg && doc.lastLeg.id) || (doc.legs && doc.legs.length ? doc.legs[doc.legs.length - 1].id : t.id);
-        const afterBalTxt = getCellText(makeBalanceCell(afMapCsv[afterKey] || {})).replace(/\n/g, ' · ');
+        const afEntryCsv = afMapCsv[afterKey];
+        const afterBalTxt = getCellText(makeBalanceCell((afEntryCsv && afEntryCsv.after) ? afEntryCsv.after : {})).replace(/\n/g, ' · ');
         cr.push([
           idx + 1,
           docCode,
@@ -1465,28 +1469,6 @@ function clearShopBrandLogo() {
   if (typeof toast === 'function') toast('لوگو / مهر حذف شد');
 }
 
-function normalizeWhatsAppPhone(raw) {
-  let d = toLatinDigits(String(raw || '')).replace(/\D/g, '');
-  if (!d) return '';
-  if (d.startsWith('00')) d = d.slice(2);
-  else if (d.startsWith('0') && d.length === 11) d = '98' + d.slice(1);
-  else if (d.length === 10 && d.startsWith('9')) d = '98' + d;
-  return d;
-}
-
-function shareTextViaWhatsApp(text, rawPhone) {
-  const ph = normalizeWhatsAppPhone(rawPhone);
-  const url = ph
-    ? `https://wa.me/${ph}?text=${encodeURIComponent(text)}`
-    : `https://wa.me/?text=${encodeURIComponent(text)}`;
-  try { window.open(url, '_blank', 'noopener'); } catch (e) { showTextModal(text); }
-}
-
-function shareTextViaTelegram(text) {
-  const url = `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`;
-  try { window.open(url, '_blank', 'noopener'); } catch (e) { showTextModal(text); }
-}
-
 async function shareTextNative(title, text) {
   if (typeof navigator !== 'undefined' && navigator.share) {
     try {
@@ -1499,14 +1481,10 @@ async function shareTextNative(title, text) {
   showTextModal(text);
 }
 
-async function shareActiveReport(channel, pid) {
+async function shareActiveReport(channel) {
   if (!ACTIVE_REPORT_DOC) return;
   const m = ACTIVE_REPORT_DOC.m();
   const txt = renderReportTxt(m);
-  const p = pid ? LEDGER_STATE.people.find(x => x.id === pid) : null;
-  const ph = p && p.ph ? p.ph : '';
-  if (channel === 'whatsapp') return shareTextViaWhatsApp(txt, ph);
-  if (channel === 'telegram') return shareTextViaTelegram(txt);
   if (channel === 'native') {
     if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
       try {
@@ -1535,23 +1513,18 @@ const EXPORT_ICONS = {
   csv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg>',
   txt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>',
   print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M6 15h12v6H6z"/></svg>',
-  wa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.5 7.5L3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 15.7-4.4z"/><path d="M9.2 8.8c.2-.4.5-.4.8-.4h.6c.2 0 .4.1.5.4l.7 1.7c.1.2.1.5-.1.7l-.5.6c.4.8 1.2 1.6 2 2l.6-.5c.2-.2.5-.2.7-.1l1.7.7c.3.1.4.3.4.5v.6c0 .3 0 .6-.4.8-.5.3-1.4.4-2.5 0-1.5-.6-3.4-2.1-4.3-3.9-.6-1.1-.6-2.1-.6-2.6z"/></svg>',
-  tg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11.2l6.2 2.2L18 7.5l-6.6 7.4v4.6l3.3-3.1 4.1 2.9z"/></svg>',
   share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.6M8.3 13.2l7.4 4.6"/></svg>',
   copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
 };
 
-function renderExportToolbarHtml(personId) {
-  const pidArg = personId ? Number(personId) : 0;
+function renderExportToolbarHtml() {
   return `<div class="card exbar"><div class="lbl">خروجی، اشتراک‌گذاری و چاپ</div><div class="ex-ico-row">` +
     `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('png')" title="ذخیره تصویر (PNG)" aria-label="ذخیره تصویر PNG">${EXPORT_ICONS.png}<span>PNG</span></button>` +
     `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('pdf')" title="ذخیره فایل PDF" aria-label="ذخیره فایل PDF">${EXPORT_ICONS.pdf}<span>PDF</span></button>` +
     `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('csv')" title="ذخیره اکسل (CSV)" aria-label="ذخیره اکسل CSV">${EXPORT_ICONS.csv}<span>CSV</span></button>` +
     `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('txt')" title="ذخیره متن (TXT)" aria-label="ذخیره متن TXT">${EXPORT_ICONS.txt}<span>TXT</span></button>` +
     `<button type="button" class="ex-ico-btn" onclick="printCurrentPage()" title="چاپ گزارش" aria-label="چاپ گزارش">${EXPORT_ICONS.print}</button>` +
-    `<button type="button" class="ex-ico-btn btn-wa" onclick="shareActiveReport('whatsapp',${pidArg})" title="ارسال به واتساپ" aria-label="ارسال به واتساپ">${EXPORT_ICONS.wa}</button>` +
-    `<button type="button" class="ex-ico-btn btn-tg" onclick="shareActiveReport('telegram',${pidArg})" title="ارسال به تلگرام" aria-label="ارسال به تلگرام">${EXPORT_ICONS.tg}</button>` +
-    `<button type="button" class="ex-ico-btn" onclick="shareActiveReport('native',${pidArg})" title="اشتراک‌گذاری" aria-label="اشتراک‌گذاری">${EXPORT_ICONS.share}</button>` +
+    `<button type="button" class="ex-ico-btn" onclick="shareActiveReport('native')" title="اشتراک‌گذاری" aria-label="اشتراک‌گذاری">${EXPORT_ICONS.share}</button>` +
   `</div></div>`;
 }
 

@@ -2419,16 +2419,6 @@ body.privacy-mode .det-duo-priv {
   flex-wrap: wrap;
   margin-top: 6px;
 }
-.btn-wa {
-  background: #16a34a !important;
-  border-color: #15803d !important;
-  color: #fff !important;
-}
-.btn-tg {
-  background: #0284c7 !important;
-  border-color: #0369a1 !important;
-  color: #fff !important;
-}
 .recon-table-wrap { margin-top: 8px; }
 .exp-row {
   display: flex;

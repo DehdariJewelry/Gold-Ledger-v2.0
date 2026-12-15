@@ -340,8 +340,9 @@ function buildSingleDocReceiptText(txId, customerSafe) {
   }
   if (!t.void && typeof buildTxAfterBalanceMap === 'function') {
     const afMap = buildTxAfterBalanceMap(t.p);
-    const afterKey = (legs && legs.length) ? legs[legs.length - 1].id : t.id;
-    const afterBal = afMap[afterKey];
+    const afterKey = (doc.lastLeg && doc.lastLeg.id) || (legs && legs.length ? legs[legs.length - 1].id : t.id);
+    const afEntry = afMap[afterKey];
+    const afterBal = (afEntry && afEntry.after) ? afEntry.after : null;
     if (afterBal) {
       const balParts = LEDGER_STATE.units
         .map(u => u[0])
@@ -361,7 +362,6 @@ function openViewTransactionModal(txId) {
   if (!t0) return;
   const p = LEDGER_STATE.people.find(x => x.id === t0.p);
   const pName = p ? p.name : getPersonName(t0.p);
-  const pPhone = (p && p.ph) ? p.ph : '';
   const pActive = LEDGER_STATE.tx.filter(x => x.p === t0.p && !!x.void === !!t0.void);
   const docs = groupUnifiedDocuments(pActive);
   const doc = docs.find(d => d.main.id === t0.id || (d.leg2 && d.leg2.id === t0.id) || (d.legs && d.legs.some(l => l.id === t0.id))) || { main: t0, leg2: null, legs: [t0] };
@@ -371,8 +371,9 @@ function openViewTransactionModal(txId) {
   let afterHtml = '';
   if (!t.void && typeof buildTxAfterBalanceMap === 'function') {
     const afMap = buildTxAfterBalanceMap(t.p);
-    const afterKey = (legs && legs.length) ? legs[legs.length - 1].id : t.id;
-    const afterBal = afMap[afterKey];
+    const afterKey = (doc.lastLeg && doc.lastLeg.id) || (legs && legs.length ? legs[legs.length - 1].id : t.id);
+    const afEntry = afMap[afterKey];
+    const afterBal = (afEntry && afEntry.after) ? afEntry.after : null;
     if (afterBal) {
       const balParts = LEDGER_STATE.units
         .map(u => u[0])
@@ -404,8 +405,6 @@ function openViewTransactionModal(txId) {
     </div>
     ${afterHtml}
     <div class="share-bar ex-ico-row">
-      <button type="button" class="ex-ico-btn btn-wa" id="dv_wa" title="ارسال به واتساپ" aria-label="ارسال به واتساپ">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.wa : 'واتساپ'}</button>
-      <button type="button" class="ex-ico-btn btn-tg" id="dv_tg" title="ارسال به تلگرام" aria-label="ارسال به تلگرام">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.tg : 'تلگرام'}</button>
       <button type="button" class="ex-ico-btn pri" id="dv_sh" title="اشتراک‌گذاری" aria-label="اشتراک‌گذاری">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.share : 'اشتراک'}</button>
       <button type="button" class="ex-ico-btn" id="dv_cp" title="کپی متن رسید مشتری" aria-label="کپی متن رسید مشتری">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.copy : 'کپی'}</button>
     </div>
@@ -415,8 +414,6 @@ function openViewTransactionModal(txId) {
   </div>`;
   document.body.appendChild(modal);
   syncHostNavDepth();
-  modal.querySelector('#dv_wa').onclick = () => shareTextViaWhatsApp(receiptText, pPhone);
-  modal.querySelector('#dv_tg').onclick = () => shareTextViaTelegram(receiptText);
   modal.querySelector('#dv_sh').onclick = () => shareTextNative('رسید سند ' + formatTxDocNumber(t), receiptText);
   modal.querySelector('#dv_cp').onclick = () => {
     const fb = () => { showTextModal(receiptText); };

@@ -4921,9 +4921,8 @@ test('T50: privacy mode, home alerts, doc viewer, WhatsApp share, branding, reco
       // 2) Home urgent alerts
       const homeHtml = renderHomeView();
 
-      // 3) Customer-safe doc receipt & WhatsApp phone normalization
+      // 3) Customer-safe doc receipt
       const receiptTxt = buildSingleDocReceiptText(3, true);
-      const waPhone = normalizeWhatsAppPhone('0912-345-6789');
 
       // 4) Instant balance recent transactions MUST include مانده column (6 cols)
       INSTANT_BAL_ONLY_NONZERO = false;
@@ -4950,7 +4949,6 @@ test('T50: privacy mode, home alerts, doc viewer, WhatsApp share, branding, reco
         homeHasUrgent: homeHtml.includes('هشدارهای فوری امروز') && homeHtml.includes('به شرط ری') && homeHtml.includes('چک دریافتی'),
         receiptHasBrand: receiptTxt.includes('گالری طلای دهقان') && receiptTxt.includes('با تشکر از اعتماد شما'),
         receiptConfidential: !receiptTxt.includes('معامله دوطرفه') && !receiptTxt.includes('طرف دوم محرمانه'),
-        waPhone,
         recentCols,
         csvHasBalanceCol: csvRecentHdr.includes('مانده'),
         expGold: expSum.totalGold750,
@@ -4970,7 +4968,6 @@ test('T50: privacy mode, home alerts, doc viewer, WhatsApp share, branding, reco
   assert.equal(res.homeHasUrgent, true);
   assert.equal(res.receiptHasBrand, true);
   assert.equal(res.receiptConfidential, true);
-  assert.equal(res.waPhone, '989123456789');
   assert.equal(res.recentCols.length, 6);
   assert.equal(res.recentCols[5], 'مانده');
   assert.equal(res.csvHasBalanceCol, true);
@@ -5016,13 +5013,35 @@ test('T51: separated Expenses & Period Close tabs, Melt & Assay Loss calculator 
       // 4) Icon-based export toolbar
       const exHtml = renderExportToolbarHtml(1);
 
+      // 5) Exact running balance after multi-remittance doc: 1000 debt - (100+200+100) = 600 remaining
+      LEDGER_STATE.people = [{ id: 1, uid: 'p1', name: 'شخص ۱', ob: { st: 'zero' } }];
+      const ts = parseJalaliDate('1405/09/20') + 36000000;
+      LEDGER_STATE.tx = [
+        { id: 1, p: 1, t: ts,        k: 'pay',  u: 'irr', v: 1000, g: 10, doc: 801, d: { pm: 'نقد' } },
+        { id: 2, p: 1, t: ts + 5000, k: 'recv', u: 'irr', v: -100, g: 11, doc: 802, d: { pm: 'حواله بانکی', b: 'شخص ۱' } },
+        { id: 3, p: 1, t: ts + 5000, k: 'recv', u: 'irr', v: -200, g: 11, doc: 802, d: { pm: 'حواله بانکی', b: 'شخص ۱' } },
+        { id: 4, p: 1, t: ts + 5000, k: 'recv', u: 'irr', v: -100, g: 11, doc: 802, d: { pm: 'حواله بانکی', b: 'شخص ۱' } }
+      ];
+      sanitizeLedgerState(LEDGER_STATE);
+      INSTANT_BAL_ONLY_NONZERO = false;
+      INSTANT_BAL_RECENT_COUNT = 5;
+      const instRep = buildPersonInstantBalanceReport(1);
+      const recentTbl = instRep.blocks.filter(b => b.t === 'tbl')[1];
+      const topRowBalTxt = getCellText(recentTbl.rows[0][5]);
+      const instCsv = instRep.csv();
+      const csvTopRow = instCsv[instCsv.findIndex(r => r[0] === 'ردیف' && r[1] === 'شماره سند') + 1] || [];
+      const receiptTxt = buildSingleDocReceiptText(2, true);
+
       return {
         a1,
         a2,
         hasBothTabs: expTabHtml.includes('هزینه‌ها و ذوب') && expTabHtml.includes('بستن دوره'),
         expTabHasMeltCalc: expTabHtml.includes('محاسبه‌گر دقیق ذوب و ری‌گیری') && !expTabHtml.includes('ثبت ترازنامه و بستن دوره مالی'),
         closeTabHasPeriodClose: closeTabHtml.includes('ثبت ترازنامه و بستن دوره مالی') && !closeTabHtml.includes('محاسبه‌گر دقیق ذوب و ری‌گیری'),
-        exHasIcons: exHtml.includes('ex-ico-btn') && exHtml.includes('<svg') && exHtml.includes('btn-wa') && exHtml.includes('btn-tg')
+        exHasIcons: exHtml.includes('ex-ico-btn') && exHtml.includes('<svg') && !exHtml.includes('btn-wa') && !exHtml.includes('btn-tg'),
+        topRowBalTxt,
+        csvTopBal: csvTopRow[7] || '',
+        receiptTxt
       };
     })();
   `);
@@ -5050,6 +5069,11 @@ test('T51: separated Expenses & Period Close tabs, Melt & Assay Loss calculator 
   assert.equal(res.expTabHasMeltCalc, true);
   assert.equal(res.closeTabHasPeriodClose, true);
   assert.equal(res.exHasIcons, true);
+
+  // Verify exact post-document running balance (600 ریال, never تسویه)
+  assert.ok(res.topRowBalTxt.includes('۶۰۰ ریال') && !res.topRowBalTxt.includes('تسویه'));
+  assert.ok(res.csvTopBal.includes('۶۰۰ ریال'));
+  assert.ok(res.receiptTxt.includes('۶۰۰ ریال'));
 });
 
 
