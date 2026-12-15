@@ -403,11 +403,11 @@ function openViewTransactionModal(txId) {
       ${detLines.length ? detLines.map(ln => `<div class="${ln.includes('معامله دوطرفه') ? 'det-duo-priv' : ''}">${escapeHtml(ln)}</div>`).join('') : `<div>${escapeHtml(formatUnitAmount(Math.abs(t.v), t.u))}</div>`}
     </div>
     ${afterHtml}
-    <div class="share-bar">
-      <button type="button" class="sm btn-wa" id="dv_wa">ارسال واتساپ</button>
-      <button type="button" class="sm btn-tg" id="dv_tg">تلگرام</button>
-      <button type="button" class="sm pri" id="dv_sh">اشتراک</button>
-      <button type="button" class="sm" id="dv_cp">کپی رسید مشتری</button>
+    <div class="share-bar ex-ico-row">
+      <button type="button" class="ex-ico-btn btn-wa" id="dv_wa" title="ارسال به واتساپ" aria-label="ارسال به واتساپ">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.wa : 'واتساپ'}</button>
+      <button type="button" class="ex-ico-btn btn-tg" id="dv_tg" title="ارسال به تلگرام" aria-label="ارسال به تلگرام">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.tg : 'تلگرام'}</button>
+      <button type="button" class="ex-ico-btn pri" id="dv_sh" title="اشتراک‌گذاری" aria-label="اشتراک‌گذاری">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.share : 'اشتراک'}</button>
+      <button type="button" class="ex-ico-btn" id="dv_cp" title="کپی متن رسید مشتری" aria-label="کپی متن رسید مشتری">${typeof EXPORT_ICONS !== 'undefined' ? EXPORT_ICONS.copy : 'کپی'}</button>
     </div>
     <div class="row" style="margin-top:4px">
       <button type="button" class="wide" id="dv_close">بستن</button>

@@ -1167,6 +1167,67 @@ async function deleteShopExpense(id) {
   renderApp();
 }
 
+const DEFAULT_MELT_NORMAL_LOSS_RATE = 0.005;
+
+function calculateMeltAssayAnalysis(sentPieces, recvW, recvK, normalLossRate) {
+  const rate = (Number.isFinite(+normalLossRate) && +normalLossRate >= 0 && +normalLossRate <= 0.1)
+    ? +normalLossRate
+    : DEFAULT_MELT_NORMAL_LOSS_RATE;
+  const cleanSent = (Array.isArray(sentPieces) ? sentPieces : [])
+    .map(p => ({ w: +p.w || 0, k: +p.k || 0 }))
+    .filter(p => p.w > 0 && p.k > 0);
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const r2 = v => Math.round(v * 100) / 100;
+
+  const sentTotalW = r3(cleanSent.reduce((s, p) => s + p.w, 0));
+  const sentPure1000 = r3(cleanSent.reduce((s, p) => s + (p.w * p.k / 1000), 0));
+  const sentEq750 = r3(cleanSent.reduce((s, p) => s + (p.w * p.k / 750), 0));
+  const sentAvgK = sentTotalW > 0 ? r2((sentPure1000 * 1000) / sentTotalW) : 0;
+
+  const normalLossW = r3(sentTotalW * rate);
+  const normalLossEq750 = r3(sentEq750 * rate);
+  const expectedWAtSentK = r3(sentTotalW - normalLossW);
+  const expectedEq750 = r3(sentEq750 - normalLossEq750);
+
+  const rw = (+recvW > 0) ? r3(+recvW) : 0;
+  const rk = (+recvK > 0) ? r2(+recvK) : 0;
+  const hasRecv = rw > 0 && rk > 0;
+  const recvPure1000 = hasRecv ? r3(rw * rk / 1000) : 0;
+  const recvEq750 = hasRecv ? r3(rw * rk / 750) : 0;
+  const expectedWAtRecvK = (hasRecv && sentPure1000 > 0) ? r3((sentPure1000 * (1 - rate) * 1000) / rk) : 0;
+
+  // مثبت = کسری، منفی = مازاد
+  const scaleLossW = hasRecv ? r3(sentTotalW - rw) : 0;
+  const excessScaleLossW = hasRecv ? r3(scaleLossW - normalLossW) : 0;
+  const purityDiffK = hasRecv ? r2(rk - sentAvgK) : 0;
+  const eq750Loss = hasRecv ? r3(sentEq750 - recvEq750) : 0;
+  const excessEq750Loss = hasRecv ? r3(eq750Loss - normalLossEq750) : 0;
+
+  return {
+    rate,
+    pieceCount: cleanSent.length,
+    sentTotalW,
+    sentAvgK,
+    sentPure1000,
+    sentEq750,
+    normalLossW,
+    normalLossEq750,
+    expectedWAtSentK,
+    expectedEq750,
+    hasRecv,
+    recvW: rw,
+    recvK: rk,
+    recvPure1000,
+    recvEq750,
+    expectedWAtRecvK,
+    scaleLossW,
+    excessScaleLossW,
+    purityDiffK,
+    eq750Loss,
+    excessEq750Loss
+  };
+}
+
 function submitShopExpenseForm() {
   const cat = byId('exp_cat') ? byId('exp_cat').value : 'melt_loss';
   const g750 = parseNumber(byId('exp_g') ? byId('exp_g').value : '');

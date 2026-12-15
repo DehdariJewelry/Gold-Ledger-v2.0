@@ -4988,6 +4988,70 @@ test('T50: privacy mode, home alerts, doc viewer, WhatsApp share, branding, reco
   assert.ok(appHtml.includes('id="privacy-btn"') && appHtml.includes('togglePrivacyMode()'));
 });
 
+test('T51: separated Expenses & Period Close tabs, Melt & Assay Loss calculator (0.005g/g normal) & icon export bar', async () => {
+  const h = createLedgerHarness();
+  const res = await h.run(`
+    (() => {
+      LEDGER_STATE = createEmptyLedger();
+      LEDGER_STATE.cur = 'irr';
+      sanitizeLedgerState(LEDGER_STATE);
+
+      // 1) User exact example: 50g@780 + 30g@750 + 20g@900 -> 98g@820
+      const a1 = calculateMeltAssayAnalysis(
+        [{ w: 50, k: 780 }, { w: 30, k: 750 }, { w: 20, k: 900 }],
+        98,
+        820,
+        0.005
+      );
+
+      // 2) Loss scenario: 100g@795 -> 98g@790
+      const a2 = calculateMeltAssayAnalysis([{ w: 100, k: 795 }], 98, 790, 0.005);
+
+      // 3) Separate tabs in renderReportsView
+      REPORT_TAB = 'exp';
+      const expTabHtml = renderReportsView();
+      REPORT_TAB = 'close';
+      const closeTabHtml = renderReportsView();
+
+      // 4) Icon-based export toolbar
+      const exHtml = renderExportToolbarHtml(1);
+
+      return {
+        a1,
+        a2,
+        hasBothTabs: expTabHtml.includes('هزینه‌ها و ذوب') && expTabHtml.includes('بستن دوره'),
+        expTabHasMeltCalc: expTabHtml.includes('محاسبه‌گر دقیق ذوب و ری‌گیری') && !expTabHtml.includes('ثبت ترازنامه و بستن دوره مالی'),
+        closeTabHasPeriodClose: closeTabHtml.includes('ثبت ترازنامه و بستن دوره مالی') && !closeTabHtml.includes('محاسبه‌گر دقیق ذوب و ری‌گیری'),
+        exHasIcons: exHtml.includes('ex-ico-btn') && exHtml.includes('<svg') && exHtml.includes('btn-wa') && exHtml.includes('btn-tg')
+      };
+    })();
+  `);
+
+  // Verify exact math on user's example
+  assert.equal(res.a1.sentTotalW, 100);
+  assert.equal(res.a1.sentAvgK, 795);
+  assert.equal(res.a1.sentEq750, 106);
+  assert.equal(res.a1.normalLossW, 0.5);
+  assert.equal(res.a1.expectedWAtSentK, 99.5);
+  assert.equal(res.a1.scaleLossW, 2);
+  assert.equal(res.a1.excessScaleLossW, 1.5);
+  assert.equal(res.a1.purityDiffK, 25);
+  assert.equal(res.a1.recvEq750, 107.147);
+  assert.equal(res.a1.eq750Loss, -1.147);
+  assert.equal(res.a1.expectedWAtRecvK, 96.466);
+
+  // Verify loss scenario
+  assert.equal(res.a2.eq750Loss, 2.773);
+  assert.equal(res.a2.normalLossEq750, 0.53);
+  assert.equal(res.a2.excessEq750Loss, 2.243);
+
+  // Verify separated tabs & icon toolbar
+  assert.equal(res.hasBothTabs, true);
+  assert.equal(res.expTabHasMeltCalc, true);
+  assert.equal(res.closeTabHasPeriodClose, true);
+  assert.equal(res.exHasIcons, true);
+});
+
 
 
 

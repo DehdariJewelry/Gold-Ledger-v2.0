@@ -1529,9 +1529,30 @@ async function shareActiveReport(channel, pid) {
   }
 }
 
+const EXPORT_ICONS = {
+  png: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-4.5L5 20"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 14h2.5a1.5 1.5 0 0 1 0 3H8v-3zm5.5 0h2a1.5 1.5 0 0 1 0 3h-2"/></svg>',
+  csv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg>',
+  txt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>',
+  print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M6 15h12v6H6z"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.5 7.5L3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 15.7-4.4z"/><path d="M9.2 8.8c.2-.4.5-.4.8-.4h.6c.2 0 .4.1.5.4l.7 1.7c.1.2.1.5-.1.7l-.5.6c.4.8 1.2 1.6 2 2l.6-.5c.2-.2.5-.2.7-.1l1.7.7c.3.1.4.3.4.5v.6c0 .3 0 .6-.4.8-.5.3-1.4.4-2.5 0-1.5-.6-3.4-2.1-4.3-3.9-.6-1.1-.6-2.1-.6-2.6z"/></svg>',
+  tg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11.2l6.2 2.2L18 7.5l-6.6 7.4v4.6l3.3-3.1 4.1 2.9z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.6M8.3 13.2l7.4 4.6"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+};
+
 function renderExportToolbarHtml(personId) {
   const pidArg = personId ? Number(personId) : 0;
-  return `<div class="card exbar"><div class="lbl">خروجی، اشتراک‌گذاری و چاپ</div><div class="ex-row"><button type="button" class="pri sm" onclick="exportActiveReport('png')">PNG</button><button type="button" class="pri sm" onclick="exportActiveReport('pdf')">PDF</button><button type="button" class="pri sm" onclick="exportActiveReport('csv')">CSV</button><button type="button" class="pri sm" onclick="exportActiveReport('txt')">TXT</button><button type="button" class="sm" onclick="printCurrentPage()">چاپ</button><button type="button" class="sm btn-wa" onclick="shareActiveReport('whatsapp',${pidArg})">واتساپ</button><button type="button" class="sm btn-tg" onclick="shareActiveReport('telegram',${pidArg})">تلگرام</button><button type="button" class="sm" onclick="shareActiveReport('native',${pidArg})">اشتراک</button></div></div>`;
+  return `<div class="card exbar"><div class="lbl">خروجی، اشتراک‌گذاری و چاپ</div><div class="ex-ico-row">` +
+    `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('png')" title="ذخیره تصویر (PNG)" aria-label="ذخیره تصویر PNG">${EXPORT_ICONS.png}<span>PNG</span></button>` +
+    `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('pdf')" title="ذخیره فایل PDF" aria-label="ذخیره فایل PDF">${EXPORT_ICONS.pdf}<span>PDF</span></button>` +
+    `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('csv')" title="ذخیره اکسل (CSV)" aria-label="ذخیره اکسل CSV">${EXPORT_ICONS.csv}<span>CSV</span></button>` +
+    `<button type="button" class="ex-ico-btn pri" onclick="exportActiveReport('txt')" title="ذخیره متن (TXT)" aria-label="ذخیره متن TXT">${EXPORT_ICONS.txt}<span>TXT</span></button>` +
+    `<button type="button" class="ex-ico-btn" onclick="printCurrentPage()" title="چاپ گزارش" aria-label="چاپ گزارش">${EXPORT_ICONS.print}</button>` +
+    `<button type="button" class="ex-ico-btn btn-wa" onclick="shareActiveReport('whatsapp',${pidArg})" title="ارسال به واتساپ" aria-label="ارسال به واتساپ">${EXPORT_ICONS.wa}</button>` +
+    `<button type="button" class="ex-ico-btn btn-tg" onclick="shareActiveReport('telegram',${pidArg})" title="ارسال به تلگرام" aria-label="ارسال به تلگرام">${EXPORT_ICONS.tg}</button>` +
+    `<button type="button" class="ex-ico-btn" onclick="shareActiveReport('native',${pidArg})" title="اشتراک‌گذاری" aria-label="اشتراک‌گذاری">${EXPORT_ICONS.share}</button>` +
+  `</div></div>`;
 }
 
 // SHA-256 و پشتیبان راستی‌آزمایی‌شده

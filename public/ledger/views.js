@@ -2172,24 +2172,154 @@ function renderPhysicalBookReconBody() {
   </div>`;
 }
 
-function renderExpensesAndPeriodCloseBody() {
+let MELT_CALC_STATE = {
+  sent: [{ w: '', k: '' }],
+  recvW: '',
+  recvK: ''
+};
+
+function syncMeltCalcFromDom() {
+  if (!Array.isArray(MELT_CALC_STATE.sent) || !MELT_CALC_STATE.sent.length) {
+    MELT_CALC_STATE.sent = [{ w: '', k: '' }];
+  }
+  MELT_CALC_STATE.sent.forEach((it, idx) => {
+    const wEl = byId('mc_w_' + idx);
+    const kEl = byId('mc_k_' + idx);
+    if (wEl) it.w = wEl.value;
+    if (kEl) it.k = kEl.value;
+  });
+  const rwEl = byId('mc_rw');
+  const rkEl = byId('mc_rk');
+  if (rwEl) MELT_CALC_STATE.recvW = rwEl.value;
+  if (rkEl) MELT_CALC_STATE.recvK = rkEl.value;
+}
+
+function addMeltCalcRow() {
+  syncMeltCalcFromDom();
+  MELT_CALC_STATE.sent.push({ w: '', k: '' });
+  renderApp();
+  const el = byId('mc_w_' + (MELT_CALC_STATE.sent.length - 1));
+  if (el) { try { el.focus(); } catch (e) {} }
+}
+
+function removeMeltCalcRow(idx) {
+  syncMeltCalcFromDom();
+  if (MELT_CALC_STATE.sent.length <= 1) return;
+  MELT_CALC_STATE.sent.splice(idx, 1);
+  renderApp();
+}
+
+function clearMeltCalcForm() {
+  MELT_CALC_STATE = { sent: [{ w: '', k: '' }], recvW: '', recvK: '' };
+  renderApp();
+}
+
+function buildMeltCalcResultHtml() {
+  const sentData = (MELT_CALC_STATE.sent || []).map(it => ({ w: parseNumber(it.w), k: parseNumber(it.k) }));
+  const rw = parseNumber(MELT_CALC_STATE.recvW);
+  const rk = parseNumber(MELT_CALC_STATE.recvK);
+  const res = calculateMeltAssayAnalysis(sentData, rw, rk, DEFAULT_MELT_NORMAL_LOSS_RATE);
+  if (!(res.sentTotalW > 0)) {
+    return '<small class="hint">وزن و عیار قطعات ارسالی را وارد کنید تا عیار میانگین ارسالی، وزن مورد انتظار (با حد نرمال ۰٫۰۰۵ گرم در هر گرم) و کسری دقیق محاسبه شود.</small>';
+  }
+  const fmtG = v => formatNum(v) + ' گرم';
+  const fmtSignedG = v => (v > 0 ? '+' : v < 0 ? '−' : '') + formatNum(Math.abs(v)) + ' گرم';
+  const fmtSignedK = v => (v > 0 ? '+' : v < 0 ? '−' : '') + formatNum(Math.abs(v));
+
+  let recvHtml = '';
+  if (res.hasRecv) {
+    const scaleLbl = res.scaleLossW > 0 ? `کسری وزن ترازو: ${fmtG(res.scaleLossW)}` : res.scaleLossW < 0 ? `مازاد وزن ترازو: ${fmtG(Math.abs(res.scaleLossW))}` : 'بدون تغییر وزن ترازو';
+    const scaleNormNote = res.excessScaleLossW > 0.0005
+      ? `(${fmtG(res.excessScaleLossW)} بیشتر از حد نرمال)`
+      : (res.excessScaleLossW < -0.0005 ? `(${fmtG(Math.abs(res.excessScaleLossW))} بهتر از حد نرمال)` : '(دقیقاً در حد نرمال)');
+    const kTone = res.purityDiffK > 0 ? 'd' : res.purityDiffK < 0 ? 'c' : '';
+    const kLbl = res.purityDiffK > 0 ? `افزایش عیار (${fmtSignedK(res.purityDiffK)})` : res.purityDiffK < 0 ? `افت عیار (${fmtSignedK(res.purityDiffK)})` : 'بدون تغییر عیار';
+    const eqTone = res.eq750Loss > 0.0005 ? 'c' : res.eq750Loss < -0.0005 ? 'd' : '';
+    const eqLbl = res.eq750Loss > 0.0005
+      ? `کسری واقعی ۷۵۰: ${fmtG(res.eq750Loss)}`
+      : res.eq750Loss < -0.0005
+        ? `مازاد واقعی ۷۵۰: ${fmtG(Math.abs(res.eq750Loss))}`
+        : 'بدون کسری ۷۵۰ (تراز کامل)';
+    const eqNormNote = res.excessEq750Loss > 0.0005
+      ? `کسری غیرنرمال (مازاد بر ۰٫۰۰۵): ${fmtG(res.excessEq750Loss)}`
+      : `در محدوده نرمال / مطلوب (${fmtSignedG(-res.excessEq750Loss)} نسبت به حد نرمال)`;
+
+    recvHtml = `<div class="kpi2" style="margin-top:8px">
+      <div class="kpi2-box"><small>مقایسه وزنی (ترازو)</small><b class="num ${res.excessScaleLossW > 0.0005 ? 'c' : 'd'}">${scaleLbl}</b><small>${scaleNormNote}</small></div>
+      <div class="kpi2-box"><small>مقایسه عیاری (ارسالی ${formatNum(res.sentAvgK)} ← دریافتی ${formatNum(res.recvK)})</small><b class="num ${kTone}">${kLbl}</b><small>وزن مورد انتظار در عیار ${formatNum(res.recvK)}: ${fmtG(res.expectedWAtRecvK)}</small></div>
+      <div class="kpi2-box"><small>معادل ۷۵۰ دریافتی در برابر ارسالی</small><b class="num">${fmtG(res.recvEq750)} از ${fmtG(res.sentEq750)}</b><small>حداقل مورد انتظار (با حد نرمال): ${fmtG(res.expectedEq750)}</small></div>
+      <div class="kpi2-box"><small>نتیجه نهایی (کسری / مازاد واقعی طلای ۷۵۰)</small><b class="num ${eqTone}">${eqLbl}</b><small>${eqNormNote}</small></div>
+    </div>
+    ${res.eq750Loss > 0.0005 ? `<button type="button" class="pri wide" style="margin-top:8px" onclick="recordMeltLossToExpenses()">ثبت کسری واقعی (${fmtG(res.eq750Loss)} طلای ۷۵۰) در هزینه‌های مغازه</button>` : ''}`;
+  }
+
+  return `<div class="kpi2" style="margin-top:8px">
+    <div class="kpi2-box"><small>جمع وزن و عیار ارسالی (${formatNum(res.pieceCount)} قطعه)</small><b class="num">${fmtG(res.sentTotalW)} · عیار ${formatNum(res.sentAvgK)}</b><small>معادل ۷۵۰ ارسالی: ${fmtG(res.sentEq750)}</small></div>
+    <div class="kpi2-box"><small>وزن مورد انتظار پس از ذوب (حد نرمال ۰٫۰۰۵ گرم/گرم)</small><b class="num d">${fmtG(res.expectedWAtSentK)}</b><small>کسر نرمال مجاز: ${fmtG(res.normalLossW)} (${fmtG(res.normalLossEq750)} به ۷۵۰)</small></div>
+  </div>${recvHtml}`;
+}
+
+function updateMeltCalcLive() {
+  syncMeltCalcFromDom();
+  const box = byId('melt_calc_res');
+  if (box) box.innerHTML = buildMeltCalcResultHtml();
+}
+
+function recordMeltLossToExpenses() {
+  syncMeltCalcFromDom();
+  const sentData = (MELT_CALC_STATE.sent || []).map(it => ({ w: parseNumber(it.w), k: parseNumber(it.k) }));
+  const rw = parseNumber(MELT_CALC_STATE.recvW);
+  const rk = parseNumber(MELT_CALC_STATE.recvK);
+  const res = calculateMeltAssayAnalysis(sentData, rw, rk, DEFAULT_MELT_NORMAL_LOSS_RATE);
+  if (!(res.eq750Loss > 0)) {
+    return showAlert('کسری وزنی ۷۵۰ برای ثبت وجود ندارد.');
+  }
+  const note = `ذوب ${formatNum(res.sentTotalW)} گرم (عیار ${formatNum(res.sentAvgK)}) ← دریافت ${formatNum(res.recvW)} گرم (عیار ${formatNum(res.recvK)})`;
+  addShopExpense({ cat: 'melt_loss', g750: res.eq750Loss, irr: 0, note });
+  renderApp();
+  if (typeof toast === 'function') toast('✔ کسری ذوب در هزینه‌های مغازه ثبت شد', 'ok');
+}
+
+function renderExpensesAndMeltBody() {
   const exp = computeShopExpensesSummary();
   const pnl = typeof computeGoldFirstPnL === 'function' ? computeGoldFirstPnL({}) : null;
   const grossG = pnl ? (pnl.totals.netGold750 || 0) : 0;
   const grossIrr = pnl ? (pnl.totals.netIrr || 0) : 0;
   const netG = Math.round((grossG - exp.totalGold750) * 1000) / 1000;
   const netIrr = Math.round(grossIrr - exp.totalIrr);
-  const periods = Array.isArray(LEDGER_STATE.periods) ? LEDGER_STATE.periods.slice().reverse() : [];
+  const sentRows = (Array.isArray(MELT_CALC_STATE.sent) && MELT_CALC_STATE.sent.length) ? MELT_CALC_STATE.sent : [{ w: '', k: '' }];
 
   return `<div class="card">
-    <div class="lbl">ثبت اجرت، کارمزد و کسری ذوب / ری‌گیری</div>
+    <div class="top" style="margin-bottom:6px">
+      <div class="lbl" style="margin:0">محاسبه‌گر دقیق ذوب و ری‌گیری (کسری وزنی و عیاری)</div>
+      <button type="button" class="sm" onclick="clearMeltCalcForm()">پاک‌سازی</button>
+    </div>
+    <p class="hint">وزن و عیار هر قطعه ارسالی به آزمایشگاه را وارد کنید؛ برنامه عیار میانگین ارسالی، وزن مورد انتظار با حد نرمال <b>۰٫۰۰۵ گرم در هر گرم</b> و کسری دقیق وزنی و عیاری را محاسبه می‌کند.</p>
+    <div id="mc_sent_list">
+      ${sentRows.map((it, idx) => `<div class="mc-row">
+        <div class="mc-row-head"><b>قطعه ارسالی ${toPersianDigits(idx + 1)}</b>${sentRows.length > 1 ? `<button type="button" class="sm bad" onclick="removeMeltCalcRow(${idx})">حذف</button>` : ''}</div>
+        <div class="duo">
+          ${renderTextFieldHtml('mc_w_' + idx, 'وزن ارسالی (گرم)', `value="${escapeHtml(String(it.w || ''))}" inputmode="decimal" placeholder="مثلاً ۵۰" oninput="formatNumericInput(this);updateMeltCalcLive()"`, 'n')}
+          ${renderTextFieldHtml('mc_k_' + idx, 'عیار ارسالی', `value="${escapeHtml(String(it.k || ''))}" inputmode="decimal" placeholder="مثلاً ۷۸۰" oninput="updateMeltCalcLive()"`, 'n')}
+        </div>
+      </div>`).join('')}
+    </div>
+    <button type="button" class="sm" style="margin:4px 0 10px" onclick="addMeltCalcRow()">+ افزودن قطعه ارسالی</button>
+    <div class="duo" style="padding-top:8px;border-top:1px dashed var(--bd)">
+      ${renderTextFieldHtml('mc_rw', 'وزن دریافتی از آزمایشگاه (گرم)', `value="${escapeHtml(String(MELT_CALC_STATE.recvW || ''))}" inputmode="decimal" placeholder="مثلاً ۹۸" oninput="formatNumericInput(this);updateMeltCalcLive()"`, 'n')}
+      ${renderTextFieldHtml('mc_rk', 'عیار نهایی دریافتی', `value="${escapeHtml(String(MELT_CALC_STATE.recvK || ''))}" inputmode="decimal" placeholder="مثلاً ۸۲۰" oninput="updateMeltCalcLive()"`, 'n')}
+    </div>
+    <div id="melt_calc_res">${buildMeltCalcResultHtml()}</div>
+  </div>
+  <div class="card">
+    <div class="lbl">ثبت مستقیم اجرت، کارمزد و هزینه‌های مغازه</div>
     <p class="hint">کسری ذوب وزنی و هزینه‌های آزمایشگاه/کارمزد به‌طور خودکار از سود خالص وزنی و ریالی مغازه کسر می‌شوند.</p>
     <div class="f"><label for="exp_cat">نوع هزینه / کسری</label><select id="exp_cat">${Object.keys(SHOP_EXPENSE_LABELS).map(k => `<option value="${k}">${SHOP_EXPENSE_LABELS[k]}</option>`).join('')}</select></div>
     <div class="duo">
       ${renderTextFieldHtml('exp_g', 'کسری وزنی (گرم ۷۵۰ — اختیاری)', 'inputmode="decimal" placeholder="مثلاً ۰/۱۵۰"', 'n')}
       ${renderMoneyFieldHtml('exp_irr', 'مبلغ هزینه (اختیاری)')}
     </div>
-    ${renderTextFieldHtml('exp_note', 'شرح / بابت (اختیاری)', 'placeholder="مثلاً کسری ذوب ری‌گیری پارس یا کارمزد حواله"', '')}
+    ${renderTextFieldHtml('exp_note', 'شرح / بابت (اختیاری)', 'placeholder="مثلاً هزینه آزمایشگاه یا کارمزد حواله"', '')}
     <button type="button" class="pri wide" style="margin-top:6px" onclick="submitShopExpenseForm()">+ ثبت هزینه / کسری ذوب</button>
   </div>
   <div class="card priv-blur">
@@ -2208,6 +2338,27 @@ function renderExpensesAndPeriodCloseBody() {
           <span class="row" style="margin:0;gap:6px">${it.g750 > 0 ? `<b class="num c">${formatNum(it.g750)} گرم</b>` : ''}${it.irr > 0 ? `<b class="num c">${formatUnitAmount(it.irr, 'irr')}</b>` : ''}<button type="button" class="sm bad" onclick="deleteShopExpense('${escapeHtml(it.id)}')">حذف</button></span>
         </div>`).join('')
       : '<small class="hint">هنوز هزینه یا کسری ذوبی ثبت نشده است.</small>'}
+  </div>`;
+}
+
+function renderPeriodCloseBody() {
+  const exp = computeShopExpensesSummary();
+  const pnl = typeof computeGoldFirstPnL === 'function' ? computeGoldFirstPnL({}) : null;
+  const rec = computePhysicalVsBookReconciliation();
+  const grossG = pnl ? (pnl.totals.netGold750 || 0) : 0;
+  const grossIrr = pnl ? (pnl.totals.netIrr || 0) : 0;
+  const netG = Math.round((grossG - exp.totalGold750) * 1000) / 1000;
+  const netIrr = Math.round(grossIrr - exp.totalIrr);
+  const periods = Array.isArray(LEDGER_STATE.periods) ? LEDGER_STATE.periods.slice().reverse() : [];
+
+  return `<div class="card priv-blur">
+    <div class="lbl">پیش‌نمایش ترازنامه دوره فعلی</div>
+    <div class="kpi2">
+      <div class="kpi2-box"><small>سود خالص طلا (پس از کسر هزینه‌ها)</small><b class="num ${netG >= 0 ? 'd' : 'c'}">${(netG > 0 ? '+' : netG < 0 ? '−' : '') + formatNum(Math.abs(netG))} گرم ۷۵۰</b></div>
+      <div class="kpi2-box"><small>سود خالص پولی (پس از کسر هزینه‌ها)</small><b class="num ${netIrr >= 0 ? 'd' : 'c'}">${formatUnitAmount(netIrr, 'irr')}</b></div>
+      <div class="kpi2-box"><small>موجودی فیزیکی طلا در صندوق</small><b class="num">${formatNum(rec.safeGold750)} گرم ۷۵۰</b></div>
+      <div class="kpi2-box"><small>خالص دفتری طلای اشخاص</small><b class="num ${rec.bookGold750 >= 0 ? 'd' : 'c'}">${(rec.bookGold750 > 0 ? '+' : rec.bookGold750 < 0 ? '−' : '') + formatNum(Math.abs(rec.bookGold750))} گرم ۷۵۰</b></div>
+    </div>
   </div>
   <div class="card">
     <div class="lbl">بستن دوره مالی (ترازنامه ماهانه / سالانه)</div>
@@ -2225,13 +2376,13 @@ function renderExpensesAndPeriodCloseBody() {
 }
 
 function renderReportsView() {
-  const tabs = [['per', 'دوره‌ای'], ['daily', 'تراز روزانه'], ['recon', 'تراز فیزیکی/دفتری'], ['fin', 'گزارش مالی'], ['search', 'جستجو'], ['pos', 'پوزیشن و سود'], ['close', 'هزینه‌ها و بستن دوره'], ['chq', 'چک‌ها'], ['log', 'تغییرات']];
+  const tabs = [['per', 'دوره‌ای'], ['daily', 'تراز روزانه'], ['recon', 'تراز فیزیکی/دفتری'], ['fin', 'گزارش مالی'], ['search', 'جستجو'], ['pos', 'پوزیشن و سود'], ['exp', 'هزینه‌ها و ذوب'], ['close', 'بستن دوره'], ['chq', 'چک‌ها'], ['log', 'تغییرات']];
   if (!tabs.some(x => x[0] === REPORT_TAB)) REPORT_TAB = 'per';
   ACTIVE_REPORT_DOC = null;
   return `<div class="mob-pane">
     <div class="top"><h2>گزارش‌ها <small style="font-weight:700">(${escapeHtml(getActiveShop().name)})</small></h2><button type="button" class="pri sm" onclick="openPnlChart()">نمودار سود و زیان</button></div>
     <div class="cards seg">${tabs.map(([k, n]) => `<button class="chip${REPORT_TAB === k ? ' on' : ''}" onclick="REPORT_TAB='${k}';renderApp()">${n}</button>`).join('')}</div>
-    <div class="mob-scroll">${({ per: renderPeriodReportBody, daily: renderDailyReconciliationBody, recon: renderPhysicalBookReconBody, fin: renderFinancialAnalysisBody, search: renderSearchPanel, pos: renderPositionReportBody, close: renderExpensesAndPeriodCloseBody, chq: renderChecksReportBody, log: renderAuditLogBody })[REPORT_TAB]()}</div>
+    <div class="mob-scroll">${({ per: renderPeriodReportBody, daily: renderDailyReconciliationBody, recon: renderPhysicalBookReconBody, fin: renderFinancialAnalysisBody, search: renderSearchPanel, pos: renderPositionReportBody, exp: renderExpensesAndMeltBody, close: renderPeriodCloseBody, chq: renderChecksReportBody, log: renderAuditLogBody })[REPORT_TAB]()}</div>
   </div>`;
 }
 
