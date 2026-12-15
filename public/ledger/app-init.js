@@ -354,6 +354,7 @@ window.addEventListener('beforeunload', e => {
   }
 });
 
+let syncMobileKeyboardViewport = () => {};
 function initMobileKeyboardAwareLayout() {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
   const isEditable = el => {
@@ -368,37 +369,65 @@ function initMobileKeyboardAwareLayout() {
     return false;
   };
   let blurTimer = 0;
-  const syncViewport = () => {
-    const narrow = window.innerWidth <= 700;
+  let tapGuardUntil = 0;
+
+  const syncViewport = force => {
     const vv = window.visualViewport;
     const activeEditable = isEditable(document.activeElement);
     const vvHeight = vv && vv.height ? Math.round(vv.height) : window.innerHeight;
-    const shrunk = vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82;
-    const kbdOpen = narrow && (shrunk || activeEditable);
+    const vvTop = vv && typeof vv.offsetTop === 'number' ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    const shrunk = vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.85;
+    const narrow = window.innerWidth <= 900;
+    const kbdOpen = shrunk || (narrow && activeEditable);
+
+    // جلوگیری از پرش دکمه‌ها زیر انگشت کاربر هنگام زدن دکمه ثبت/افزودن بلافاصله بعد از تایپ
+    if (!force && !kbdOpen && document.body.classList.contains('kbd-open') && Date.now() < tapGuardUntil) {
+      clearTimeout(blurTimer);
+      blurTimer = setTimeout(() => syncViewport(true), Math.max(80, tapGuardUntil - Date.now() + 20));
+      return;
+    }
+
     document.body.classList.toggle('kbd-open', !!kbdOpen);
-    if (kbdOpen && vvHeight > 180) {
+    if (kbdOpen && vvHeight > 160) {
       document.documentElement.style.setProperty('--vvh', vvHeight + 'px');
+      document.documentElement.style.setProperty('--vv-top', vvTop + 'px');
     } else {
       document.documentElement.style.removeProperty('--vvh');
+      document.documentElement.style.removeProperty('--vv-top');
     }
   };
+  syncMobileKeyboardViewport = () => syncViewport(true);
+
+  const armTapGuard = e => {
+    const t = e && e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('button, label.btn, [role="button"], a')) {
+      tapGuardUntil = Date.now() + 380;
+    }
+  };
+  document.addEventListener('pointerdown', armTapGuard, true);
+  document.addEventListener('touchstart', armTapGuard, { capture: true, passive: true });
+
   document.addEventListener('focusin', e => {
     clearTimeout(blurTimer);
-    syncViewport();
-    if (window.innerWidth <= 700 && isEditable(e.target)) {
+    syncViewport(true);
+    if (isEditable(e.target)) {
       setTimeout(() => {
-        try { e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) {}
-      }, 120);
+        syncViewport(true);
+        try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) {}
+      }, 140);
     }
   }, true);
   document.addEventListener('focusout', () => {
     clearTimeout(blurTimer);
-    blurTimer = setTimeout(syncViewport, 120);
+    const delay = Date.now() < tapGuardUntil ? Math.max(220, tapGuardUntil - Date.now() + 30) : 140;
+    blurTimer = setTimeout(() => syncViewport(false), delay);
   }, true);
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncViewport);
+    window.visualViewport.addEventListener('resize', () => syncViewport(false));
+    window.visualViewport.addEventListener('scroll', () => syncViewport(false));
   }
-  window.addEventListener('resize', syncViewport);
+  window.addEventListener('resize', () => syncViewport(false));
 }
 
 registerStandaloneNavListener();

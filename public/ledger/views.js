@@ -683,7 +683,8 @@ const renderTransactionCard = (docOrTx, R, AF) => {
           : `<div class="tx-pair-vals">${multiUnitSums.map(us => `<b class="num ${us.sumSigned > 0 ? 'd' : 'c'}">${formatUnitAmount(us.sumSigned, us.u)}</b>`).join('<span class="tx-pair-sep">+</span>')}</div><span class="kd">${toPersianDigits(legs.length)} مورد</span>`)
       : `<b class="num ${t.v > 0 ? 'd' : 'c'}">${formatUnitAmount(t.v, t.u)}</b>`;
 
-  const detLines = (leg2 || isMultiBatch) ? buildUnifiedDocDetailLines(t, leg2, isMultiBatch ? legs : null) : null;
+  const hasMultiPieces = !!(t.d && Array.isArray(t.d.gp) && t.d.gp.length);
+  const detLines = (leg2 || isMultiBatch || hasMultiPieces) ? buildUnifiedDocDetailLines(t, leg2, isMultiBatch ? legs : null) : null;
   const detHtml = detLines
     ? `<div class="tx-det-list">${detLines.map(ln => `<div${ln.startsWith('دلیل ابطال:') ? ' class="det-vr"' : ''}>${escapeHtml(ln)}</div>`).join('')}</div>`
     : (formatTxDescription(t) ? `<small class="det">${escapeHtml(formatTxDescription(t))}</small>` : '');
@@ -1023,11 +1024,6 @@ function renderPeriodSelectorBar(w, all) {
 let REPORT_TAB = 'per';
 let TX_SEARCH_FILTER = { name: '', doc: '', role: 'all', dateText: '', from: '', to: '', type: 'all', showVoid: false };
 
-function openTransactionSearch() {
-  REPORT_TAB = 'search';
-  navigateTo('rep');
-}
-
 function matchJalaliDate(ts, queryStr) {
   const nd = toLatinDigits(queryStr).trim().replace(/[-.]/g, '/');
   if (!nd) return true;
@@ -1227,7 +1223,8 @@ function renderSearchResults() {
             ? `<b class="num ${multiUnitSums[0].sumSigned > 0 ? 'd' : 'c'}">${formatUnitAmount(multiUnitSums[0].sumSigned, multiUnitSums[0].u)}</b><span class="kd">${toPersianDigits(mLegs.length)} مورد</span>`
             : `<div class="tx-pair-vals">${multiUnitSums.map(us => `<b class="num ${us.sumSigned > 0 ? 'd' : 'c'}">${formatUnitAmount(us.sumSigned, us.u)}</b>`).join('<span class="tx-pair-sep">+</span>')}</div><span class="kd">${toPersianDigits(mLegs.length)} مورد</span>`)
         : `<b class="num ${t.v > 0 ? 'd' : 'c'}">${formatUnitAmount(t.v, t.u)}</b>`;
-    const detLines = (leg2 || isMultiBatch) ? buildUnifiedDocDetailLines(t, leg2, isMultiBatch ? mLegs : null) : null;
+    const hasMultiPieces = !!(t.d && Array.isArray(t.d.gp) && t.d.gp.length);
+    const detLines = (leg2 || isMultiBatch || hasMultiPieces) ? buildUnifiedDocDetailLines(t, leg2, isMultiBatch ? mLegs : null) : null;
     const detHtml = detLines
       ? `<div class="tx-det-list">${detLines.map(ln => `<div${ln.startsWith('دلیل ابطال:') ? ' class="det-vr"' : ''}>${escapeHtml(ln)}</div>`).join('')}</div>`
       : (formatTxDescription(t) ? `<small class="det">${escapeHtml(formatTxDescription(t))}</small>` : '');

@@ -79,8 +79,24 @@ function formatMultiBatchRecipientLines(legs) {
   return out;
 }
 
-const buildUnifiedDocDetailLines = (t, leg2, legs) => {
+function formatMeltedPiecesDetailLines(gpArr) {
+  if (!Array.isArray(gpArr) || !gpArr.length) return [];
+  const sumW = Math.round(gpArr.reduce((s, p) => s + (+p.w || 0), 0) * 1000) / 1000;
+  const sumEq = Math.round(gpArr.reduce((s, p) => s + (+p.eq || 0), 0) * 1000) / 1000;
+  const sumEqTxt = sumEq.toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() });
+  const out = [
+    `تعداد ${toPersianDigits(gpArr.length)} قطعه آبشده · جمع ترازو: ${formatNum(sumW)} گرم · جمع معادل ۷۵۰: ${sumEqTxt} گرم`
+  ];
+  gpArr.forEach((p, idx) => {
+    const eqTxt = Number(p.eq || 0).toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() });
+    out.push(`${toPersianDigits(idx + 1)}) انگ ${p.st || '—'} · آزمایشگاه ${p.lab || '—'} · ترازو ${formatNum(p.w)} گرم · عیار ${formatNum(p.k)} ← معادل ۷۵۰: ${eqTxt} گرم`);
+  });
+  return out;
+}
+
+const buildUnifiedDocDetailLines = (t, leg2, legs, opts) => {
   if (!t) return [];
+  const customerSafe = !!(opts && opts.customerSafe);
   if (legs && legs.length > 1 && !leg2) {
     const lines = [];
     if (t.x) lines.push(t.x);
@@ -134,7 +150,22 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
     return lines;
   }
   if (!leg2) {
-    const s = formatTxDescription(t);
+    const td = t.d || {};
+    if (Array.isArray(td.gp) && td.gp.length) {
+      const lines = [];
+      if (t.x) lines.push(t.x);
+      formatMeltedPiecesDetailLines(td.gp).forEach(l => lines.push(l));
+      if (td.adj) lines.push('اصلاح پس از آزمایش');
+      if (td.edOf) lines.push('ویرایش‌شده');
+      if (td.to) lines.push('حواله به ' + getPersonName(td.to));
+      if (td.from) lines.push('حواله از ' + getPersonName(td.from));
+      if (td.autoRcv) lines.push(customerSafe ? 'تحویل فیزیکی کالا' : (td.duo ? 'تحویل فیزیکی کالا در معامله دوطرفه' : 'تحویل فیزیکی کالا (تأیید دریافت در خرید)'));
+      if (td.b) lines.push('بابت ' + td.b);
+      if (t.n) lines.push('توضیح: ' + t.n);
+      if (t.vr) lines.push('دلیل ابطال: ' + t.vr);
+      return lines;
+    }
+    const s = formatTxDescription(t, null, null, opts);
     return s ? [s] : [];
   }
   const d = t.d || {}, lines = [];
@@ -166,10 +197,7 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
     }
     const gpArr = (Array.isArray(d.gp) && d.gp.length) ? d.gp : (leg2 && leg2.d && Array.isArray(leg2.d.gp) && leg2.d.gp.length ? leg2.d.gp : null);
     if (gpArr) {
-      const sumW = Math.round(gpArr.reduce((s, p) => s + (+p.w || 0), 0) * 1000) / 1000;
-      const sumEq = Math.round(gpArr.reduce((s, p) => s + (+p.eq || 0), 0) * 1000) / 1000;
-      const piecesTxt = gpArr.map((p, idx) => `${toPersianDigits(idx + 1)}) انگ ${p.st || '—'} (${p.lab || '—'}) ترازو ${formatNum(p.w)} عیار ${formatNum(p.k)} ← ۷۵۰: ${formatNum(p.eq)}`).join(' | ');
-      lines.push(`${toPersianDigits(gpArr.length)} قطعه آبشده · جمع ترازو ${formatNum(sumW)} گرم · جمع ۷۵۰: ${sumEq.toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })} گرم [${piecesTxt}]`);
+      formatMeltedPiecesDetailLines(gpArr).forEach(l => lines.push(l));
     }
     const agObj = (d.ag && d.ag.w > 0) ? d.ag : (leg2 && leg2.d && leg2.d.ag && leg2.d.ag.w > 0 ? leg2.d.ag : null);
     if (agObj) {
@@ -179,7 +207,7 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
       const sbTxt = d.sb.items.map(it => `${toPersianDigits(it.c)}×${it.w === 1000 ? '۱ کیلو' : formatNum(it.w) + ' گرم'}${it.br ? ' ' + it.br : ''}`).join(' + ');
       lines.push(`تفکیک شمش نقره: ${sbTxt} (جمع ${formatNum(d.sb.totW || (qtyVal / 1000))} گرم)`);
     }
-    if (d.duo && d.linkP) {
+    if (!customerSafe && d.duo && d.linkP) {
       lines.push((t.k === 'buy' ? 'معامله دوطرفه (فروش هم‌زمان به ' : 'معامله دوطرفه (تأمین هم‌زمان از ') + getPersonName(d.linkP) + ')' + (d.pf > 0 ? ' · سود ' + formatUnitAmount(d.pf, 'irr') : ''));
     }
     if (d.rcvG && typeof LEDGER_STATE !== 'undefined' && LEDGER_STATE && Array.isArray(LEDGER_STATE.tx)) {
@@ -216,8 +244,9 @@ const buildUnifiedDocDetailLines = (t, leg2, legs) => {
   return lines;
 };
 
-const formatTxDescription = (t, leg2, legs) => {
-  if (leg2 || (legs && legs.length > 1)) return buildUnifiedDocDetailLines(t, leg2, legs).join(' · ');
+const formatTxDescription = (t, leg2, legs, opts) => {
+  const customerSafe = !!(opts && opts.customerSafe);
+  if (leg2 || (legs && legs.length > 1)) return buildUnifiedDocDetailLines(t, leg2, legs, opts).join(' · ');
   const d = t.d || {}, parts = [];
   if (t.x) parts.push(t.x);
   if (d.lg && d.fromU) parts.push((TX_LABELS[t.k] || '') + ' · تبدیل از ' + (d.fq ? formatUnitAmount(d.fq, d.fromU) : getUnitMeta(d.fromU)[1]) + (d.eqIrr ? ' · معادل ' + formatUnitAmount(d.eqIrr, 'irr') : ''));
@@ -255,20 +284,17 @@ const formatTxDescription = (t, leg2, legs) => {
   if (d.tr && d.tu) parts.push('نرخ ' + getUnitMeta(d.tu)[1] + ' ' + formatUnitAmount(d.tr, 'irr'));
   if (d.g) parts.push(`ترازو ${formatNum(d.g.w)} گرم · انگ ${d.g.st || '—'} · عیار ${formatNum(d.g.k)} · معادل ۷۵۰: ${Number(d.g.eq).toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })} گرم` + (d.g.lab ? ` · آزمایشگاه ${d.g.lab}` : '') + (d.g.pendAssay ? ' · به شرط ری (بدون تأیید آزمایشگاه)' : ''));
   if (Array.isArray(d.gp) && d.gp.length) {
-    const sumW = Math.round(d.gp.reduce((s, p) => s + (+p.w || 0), 0) * 1000) / 1000;
-    const sumEq = Math.round(d.gp.reduce((s, p) => s + (+p.eq || 0), 0) * 1000) / 1000;
-    const piecesTxt = d.gp.map((p, idx) => `${toPersianDigits(idx + 1)}) انگ ${p.st || '—'} (${p.lab || '—'}) ترازو ${formatNum(p.w)} عیار ${formatNum(p.k)} ← ۷۵۰: ${formatNum(p.eq)}`).join(' | ');
-    parts.push(`${toPersianDigits(d.gp.length)} قطعه آبشده · جمع ترازو ${formatNum(sumW)} گرم · جمع ۷۵۰: ${sumEq.toLocaleString('fa-IR', { minimumFractionDigits: getDisplayDecimals(), maximumFractionDigits: getDisplayDecimals() })} گرم [${piecesTxt}]`);
+    parts.push(formatMeltedPiecesDetailLines(d.gp).join('\n'));
   }
   if (d.adj) parts.push('اصلاح پس از آزمایش');
   if (d.rev) parts.push('برگشت چک (مبلغ ردیف قبلی خنثی شد)');
   if (d.edOf) parts.push('ویرایش‌شده');
   if (d.to) parts.push('حواله به ' + getPersonName(d.to));
   if (d.from) parts.push('حواله از ' + getPersonName(d.from));
-  if (d.duo && d.linkP && !d.lg && !d.autoRcv) {
+  if (!customerSafe && d.duo && d.linkP && !d.lg && !d.autoRcv) {
     parts.push((t.k === 'buy' ? 'معامله دوطرفه (فروش هم‌زمان به ' : 'معامله دوطرفه (تأمین هم‌زمان از ') + getPersonName(d.linkP) + ')' + (d.pf > 0 ? ' · سود ' + formatUnitAmount(d.pf, 'irr') : ''));
   }
-  if (d.autoRcv) parts.push(d.duo ? 'تحویل فیزیکی کالا در معامله دوطرفه' : 'تحویل فیزیکی کالا (تأیید دریافت در خرید)');
+  if (d.autoRcv) parts.push(customerSafe ? 'تحویل فیزیکی کالا' : (d.duo ? 'تحویل فیزیکی کالا در معامله دوطرفه' : 'تحویل فیزیکی کالا (تأیید دریافت در خرید)'));
   if (d.rf) parts.push('از: ' + d.rf);
   if (d.pt) parts.push('به: ' + d.pt);
   if (d.wt && !d.it && !d.tu) parts.push('وزن ' + d.wt.toLocaleString('fa-IR', { maximumFractionDigits: getDisplayDecimals() }) + ' گرم');

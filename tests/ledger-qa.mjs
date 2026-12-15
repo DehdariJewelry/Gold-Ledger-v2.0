@@ -4792,6 +4792,97 @@ test('T48: multi-item per-person breakdown (live + saved + exports), Persian TXT
   assert.ok(stylesCss.includes('word-break: normal;'));
 });
 
+test('T49: confidential two-sided exports, line-by-line melted gold pieces, tap-guard & keyboard-aware modals', async () => {
+  const h = createLedgerHarness();
+  const res = await h.run(`
+    (() => {
+      LEDGER_STATE = createEmptyLedger();
+      LEDGER_STATE.cur = 'irr';
+      LEDGER_STATE.people = [
+        { id: 1, uid: 'p1', name: 'فروشنده اول', ob: { st: 'zero' } },
+        { id: 2, uid: 'p2', name: 'خریدار محرمانه دوم', ob: { st: 'zero' } }
+      ];
+      const ts = parseJalaliDate('1405/09/15') + 36000000;
+
+      // 1) Two-sided trade legs for Person 1 (shop buys from Person 1 and simultaneously sells to Person 2 with profit)
+      const gDuo = 7701;
+      const buyMoney = { id: 1, p: 1, t: ts, k: 'buy', u: 'irr', v: -100000000, g: gDuo, doc: 701, d: { it: 'g', q: 10000, r: 10000000, duo: 1, linkP: 2, pf: 5500000 } };
+      const buyGold  = { id: 2, p: 1, t: ts, k: 'buy', u: 'g',   v: 10000,      g: gDuo, doc: 701, d: { lg: 1, duo: 1, linkP: 2 } };
+      const autoRcv  = { id: 3, p: 1, t: ts + 1000, k: 'recv', u: 'g', v: -10000, g: 7702, doc: 702, d: { autoRcv: 1, duo: 1 } };
+
+      // 2) Multi-piece melted gold payment to Person 1 (3 pieces)
+      const multiPayGold = {
+        id: 4, p: 1, t: ts + 2000, k: 'pay', u: 'g', v: 34933, g: 7703, doc: 703,
+        d: {
+          gp: [
+            { w: 10, st: '1111', k: 745, lab: 'ری‌گیری پارس', eq: 9.933 },
+            { w: 15, st: '2222', k: 750, lab: 'ری‌گیری پارس', eq: 15 },
+            { w: 10, st: '3333', k: 750, lab: 'آزمایشگاه تهران', eq: 10 }
+          ]
+        }
+      };
+
+      LEDGER_STATE.tx.push(buyMoney, buyGold, autoRcv, multiPayGold);
+      sanitizeLedgerState(LEDGER_STATE);
+
+      // Internal view (shop-only) MUST still include two-sided info
+      const internalLines = buildUnifiedDocDetailLines(buyMoney, buyGold).join('\\n');
+
+      // Customer-facing exports MUST hide all two-sided counterparty & profit info
+      const customerLines = buildUnifiedDocDetailLines(buyMoney, buyGold, null, { customerSafe: true }).join('\\n');
+      const stmtRep = buildPersonStatementReport(1, 0, Infinity);
+      const stmtTxt = renderReportTxt(stmtRep);
+      const stmtCsv = stmtRep.csv().map(r => r.join(',')).join('\\n');
+      INSTANT_BAL_ONLY_NONZERO = false;
+      INSTANT_BAL_RECENT_COUNT = 5;
+      const instRep = buildPersonInstantBalanceReport(1);
+      const instTxt = renderReportTxt(instRep);
+      const instCsv = instRep.csv().map(r => r.join(',')).join('\\n');
+      ACTIVE_PERSON_ID = 1;
+      const shareTxt = buildPersonShareSummary();
+
+      // Multi-piece melted gold line-by-line format check
+      const gpLines = buildUnifiedDocDetailLines(multiPayGold, null, null, { customerSafe: true });
+
+      return {
+        internalLines,
+        customerLines,
+        stmtTxt,
+        stmtCsv,
+        instTxt,
+        instCsv,
+        shareTxt,
+        gpLines
+      };
+    })();
+  `);
+
+  // Internal shop detail retains two-sided info
+  assert.ok(res.internalLines.includes('معامله دوطرفه'));
+  assert.ok(res.internalLines.includes('خریدار محرمانه دوم'));
+
+  // ALL customer exports strictly hide counterparty name, two-sided label, and shop profit
+  for (const out of [res.customerLines, res.stmtTxt, res.stmtCsv, res.instTxt, res.instCsv, res.shareTxt]) {
+    assert.ok(!out.includes('معامله دوطرفه'), 'Customer export leaked معامله دوطرفه');
+    assert.ok(!out.includes('خریدار محرمانه دوم'), 'Customer export leaked second party name');
+    assert.ok(!out.includes('۵٬۵۰۰٬۰۰۰') && !out.includes('5500000'), 'Customer export leaked shop profit');
+  }
+
+  // Multi-piece melted gold displays summary + 3 separate numbered lines (not crammed inside [ | ])
+  assert.equal(res.gpLines.length, 4);
+  assert.ok(res.gpLines[0].includes('تعداد ۳ قطعه آبشده'));
+  assert.ok(res.gpLines[1].includes('۱) انگ 1111') && res.gpLines[1].includes('ری‌گیری پارس'));
+  assert.ok(res.gpLines[2].includes('۲) انگ 2222'));
+  assert.ok(res.gpLines[3].includes('۳) انگ 3333') && res.gpLines[3].includes('آزمایشگاه تهران'));
+  assert.ok(!res.gpLines.join('\n').includes(' | '));
+
+  // Tap-guard & keyboard-aware modal contracts
+  const appInitSrc = fs.readFileSync(path.join(LEDGER_DIR, 'app-init.js'), 'utf8');
+  assert.ok(appInitSrc.includes('armTapGuard') && appInitSrc.includes('--vv-top'));
+  const cssSrc = fs.readFileSync(path.join(LEDGER_DIR, 'styles.css'), 'utf8');
+  assert.ok(cssSrc.includes('body.kbd-open .mo') && cssSrc.includes('top: var(--vv-top, 0px)'));
+});
+
 
 
 

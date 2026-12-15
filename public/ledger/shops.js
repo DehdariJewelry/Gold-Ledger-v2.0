@@ -227,32 +227,6 @@ async function switchActiveShop(id, targetView) {
   }
 }
 
-async function createShop(rawName) {
-  const name = sanitizeShopText(rawName, 50);
-  if (!name) return showAlert('نام مغازه را وارد کنید.');
-  if (SHOPS_REGISTRY.shops.some(s => normalizeSearchText(s.name) === normalizeSearchText(name))) {
-    return showAlert('مغازه‌ای با این نام از قبل وجود دارد.');
-  }
-  const id = 's_' + generateUid();
-  SHOPS_REGISTRY.shops.push({ id, name, created: Date.now() });
-  saveShopsRegistry();
-  await switchActiveShop(id);
-}
-
-async function renameShop(id, rawName) {
-  const s = SHOPS_REGISTRY.shops.find(x => x.id === id);
-  if (!s) return;
-  const name = sanitizeShopText(rawName, 50);
-  if (!name || name === s.name) return;
-  if (SHOPS_REGISTRY.shops.some(x => x.id !== id && normalizeSearchText(x.name) === normalizeSearchText(name))) {
-    return showAlert('مغازه دیگری با این نام وجود دارد.');
-  }
-  s.name = name;
-  saveShopsRegistry();
-  updateHeaderShopLabel();
-  renderApp();
-}
-
 let SHOP_DELETE_LOCK = 0;
 async function deleteShop(id) {
   if (SHOP_DELETE_LOCK) return;

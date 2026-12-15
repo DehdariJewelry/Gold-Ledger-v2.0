@@ -220,7 +220,11 @@ function buildStatementTableRowCells(r, withPerson, n) {
   const pendNote = isMultiIrr
     ? (r.partialEf ? 'بخشی از این سند (چک در انتظار وصول یا برگشت‌خورده) هنوز در مانده لحاظ نشده است' : (hasAnyBn ? 'برگشت‌خورده؛ بدون اثر در مانده' : 'در انتظار وصول؛ بدون اثر در مانده'))
     : (t.d && t.d.bn ? 'برگشت‌خورده؛ بدون اثر در مانده' : 'در انتظار وصول؛ بدون اثر در مانده');
-  const detText = (leg2 || isMultiIrr) ? buildUnifiedDocDetailLines(t, leg2, legs).join('\n') : formatTxDescription(t);
+  const descOpts = { customerSafe: !withPerson };
+  const hasMultiPieces = !!(t.d && Array.isArray(t.d.gp) && t.d.gp.length);
+  const detText = (leg2 || isMultiIrr || hasMultiPieces)
+    ? buildUnifiedDocDetailLines(t, leg2, legs, descOpts).join('\n')
+    : formatTxDescription(t, null, null, descOpts);
   const det = detText + (r.ef ? '' : (detText ? '\n' : '') + pendNote);
   const docTag = 'سند ' + formatTxDocNumber(t);
   const timeCell = toPersianDigits(formatJalaliIso(t.t)) + '\n' + toPersianDigits(formatTimeHm(t.t)) + '\n' + docTag;
@@ -606,7 +610,7 @@ function buildPersonStatementReport(pid, a, b) {
       const t = r.t, signedVal = csvFormatValue(t.v, t.u), absVal = Math.abs(signedVal);
       const afUnit = r.after[t.u] || 0;
       const afCsv = afUnit ? csvFormatValue(afUnit, t.u) : 0;
-      const det = csvCleanValue(formatTxDescription(t)) + (r.ef ? '' : ' [' + csvEffectiveLabel(t) + ']');
+      const det = csvCleanValue(formatTxDescription(t, null, null, { customerSafe: true })) + (r.ef ? '' : ' [' + csvEffectiveLabel(t) + ']');
       cr.push([
         idx, shop, p.name, periodTxt, formatJalaliIso(t.t), formatTimeHm(t.t), t.doc || String(t.g || t.id),
         TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت'),
@@ -758,7 +762,7 @@ function buildPersonInstantBalanceReport(pid, opts) {
           if (doc.isUnified && doc.itemLeg && doc.moneyLeg) {
             const itemTxt = formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u);
             const moneyTxt = formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr');
-            const desc = typeof formatTxDescription === 'function' ? formatTxDescription(doc.moneyLeg) : (t.n || '');
+            const desc = typeof formatTxDescription === 'function' ? formatTxDescription(doc.moneyLeg, null, null, { customerSafe: true }) : (t.n || '');
             detailTxt = `${getUnitMeta(doc.itemLeg.u)[1]} (${itemTxt})${desc ? ' · ' + desc : ''}`;
             amtTxt = `${itemTxt} ⇄ ${moneyTxt}`;
             tone = doc.moneyLeg.v > 0 ? 'd' : doc.moneyLeg.v < 0 ? 'c' : 'm';
@@ -782,8 +786,11 @@ function buildPersonInstantBalanceReport(pid, opts) {
             const firstV = byU[Object.keys(byU)[0]] || 0;
             tone = firstV > 0 ? 'd' : firstV < 0 ? 'c' : 'm';
           } else {
-            const desc = typeof formatTxDescription === 'function' ? formatTxDescription(t) : (t.n || '');
-            detailTxt = `${getUnitMeta(t.u)[1]}${desc ? ' · ' + desc : ''}`;
+            const hasGp = !!(t.d && Array.isArray(t.d.gp) && t.d.gp.length);
+            const desc = hasGp && typeof buildUnifiedDocDetailLines === 'function'
+              ? buildUnifiedDocDetailLines(t, null, null, { customerSafe: true }).join('\n')
+              : (typeof formatTxDescription === 'function' ? formatTxDescription(t, null, null, { customerSafe: true }) : (t.n || ''));
+            detailTxt = hasGp ? desc : `${getUnitMeta(t.u)[1]}${desc ? ' · ' + desc : ''}`;
             const eff = isEffectiveTx(t);
             amtTxt = formatUnitAmount(t.v, t.u) + (!eff ? ' (بدون اثر)' : '');
             tone = !eff ? 'w' : (t.v > 0 ? 'd' : t.v < 0 ? 'c' : 'm');
@@ -849,7 +856,7 @@ function buildPersonInstantBalanceReport(pid, opts) {
         const t = doc.main || (doc.legs && doc.legs[0]) || doc;
         const docCode = typeof formatTxDocNumber === 'function' ? formatTxDocNumber(t) : String(t.doc || t.id);
         const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
-        const desc = typeof formatTxDescription === 'function' ? formatTxDescription(t) : (t.n || '');
+        const desc = typeof formatTxDescription === 'function' ? formatTxDescription(t, null, null, { customerSafe: true }) : (t.n || '');
         const amt = (doc.isUnified && doc.itemLeg && doc.moneyLeg)
           ? `${formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u)} / ${formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr')}`
           : formatUnitAmount(t.v, t.u);

@@ -1102,18 +1102,6 @@ function clearHostApplyTimer() {
   }
 }
 
-function formatReleaseNotesText(notes) {
-  if (!notes || typeof notes !== 'object') return '';
-  const parts = [];
-  if (notes.added && notes.added.length) {
-    parts.push('امکانات جدید:\n• ' + notes.added.join('\n• '));
-  }
-  if (notes.changed && notes.changed.length) {
-    parts.push('تغییرات:\n• ' + notes.changed.join('\n• '));
-  }
-  return parts.join('\n\n');
-}
-
 function formatReleaseNotesHtml(notes) {
   if (!notes || typeof notes !== 'object') return '';
   let out = '';

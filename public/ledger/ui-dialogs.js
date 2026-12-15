@@ -251,14 +251,15 @@ function openDialog(msg, opts) {
     const modal = document.createElement('div');
     modal.className = 'mo';
     const body = opts.html != null ? opts.html : `<p>${escapeHtml(msg).replace(/\n/g, '<br>')}</p>`;
-    const okBtnHtml = opts.okLbl !== '' ? `<button class="pri" id="ok">${escapeHtml(opts.okLbl || (opts.al ? 'باشه' : 'تأیید'))}</button>` : '';
-    const noBtnHtml = opts.al ? '' : `<button class="bad" id="no">${escapeHtml(opts.noLbl || 'انصراف')}</button>`;
+    const okBtnHtml = opts.okLbl !== '' ? `<button type="button" class="pri" id="ok">${escapeHtml(opts.okLbl || (opts.al ? 'باشه' : 'تأیید'))}</button>` : '';
+    const noBtnHtml = opts.al ? '' : `<button type="button" class="bad" id="no">${escapeHtml(opts.noLbl || 'انصراف')}</button>`;
     modal.innerHTML = `<div class="md">${body}${opts.inp != null ? `<input id="mi2" value="${escapeHtml(opts.inp)}">` : ''}<div class="row">${okBtnHtml}${noBtnHtml}</div></div>`;
     document.body.appendChild(modal);
     const inp = modal.querySelector('#mi2'), okBtn = modal.querySelector('#ok'), noBtn = modal.querySelector('#no');
     const close = val => {
       modal.remove();
       syncHostNavDepth();
+      if (typeof syncMobileKeyboardViewport === 'function') syncMobileKeyboardViewport();
       resolve(val);
     };
     modal._onBack = () => close(null);
@@ -267,9 +268,15 @@ function openDialog(msg, opts) {
     if (noBtn) noBtn.onclick = () => close(null);
     if (inp) {
       inp.focus();
+      if (typeof syncMobileKeyboardViewport === 'function') syncMobileKeyboardViewport();
+      setTimeout(() => {
+        if (typeof syncMobileKeyboardViewport === 'function') syncMobileKeyboardViewport();
+        try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) {}
+      }, 160);
       inp.onkeydown = e => { if (e.key === 'Enter' && okBtn) okBtn.click(); };
     } else if (okBtn) {
       okBtn.focus();
+      if (typeof syncMobileKeyboardViewport === 'function') syncMobileKeyboardViewport();
     }
   });
 }
@@ -327,7 +334,7 @@ function showTextModal(text) {
     syncHostNavDepth();
   };
   modal._onBack = closeModal;
-  modal.innerHTML = '<div class="md"><textarea id="stxa" rows="12" readonly></textarea><div class="row"><button class="pri" id="cp1">کپی متن</button><button class="bad" id="cl1">بستن</button></div></div>';
+  modal.innerHTML = '<div class="md"><textarea id="stxa" rows="12" readonly></textarea><div class="row"><button type="button" class="pri" id="cp1">کپی متن</button><button type="button" class="bad" id="cl1">بستن</button></div></div>';
   document.body.appendChild(modal);
   syncHostNavDepth();
   const area = modal.querySelector('#stxa');
