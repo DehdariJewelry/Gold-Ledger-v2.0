@@ -750,6 +750,7 @@ function buildPersonInstantBalanceReport(pid, opts) {
       : activeRows.map(t => ({ primary: t, legs: [t], isUnified: false, isMultiBatch: false }));
     recentDocs = allDocs.slice(0, recentCount);
 
+    const afMap = typeof buildTxAfterBalanceMap === 'function' ? buildTxAfterBalanceMap(pid) : {};
     const recentRows = recentDocs.length
       ? recentDocs.map((doc, idx) => {
           const t = doc.main || (doc.legs && doc.legs[0]) || doc;
@@ -762,26 +763,19 @@ function buildPersonInstantBalanceReport(pid, opts) {
           if (doc.isUnified && doc.itemLeg && doc.moneyLeg) {
             const itemTxt = formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u);
             const moneyTxt = formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr');
-            const desc = typeof formatTxDescription === 'function' ? formatTxDescription(doc.moneyLeg, null, null, { customerSafe: true }) : (t.n || '');
-            detailTxt = `${getUnitMeta(doc.itemLeg.u)[1]} (${itemTxt})${desc ? ' · ' + desc : ''}`;
+            const desc = typeof buildUnifiedDocDetailLines === 'function'
+              ? buildUnifiedDocDetailLines(doc.moneyLeg, doc.itemLeg, null, { customerSafe: true }).join('\n')
+              : (typeof formatTxDescription === 'function' ? formatTxDescription(doc.moneyLeg, null, null, { customerSafe: true }) : (t.n || ''));
+            detailTxt = desc || `${getUnitMeta(doc.itemLeg.u)[1]} (${itemTxt})`;
             amtTxt = `${itemTxt} ⇄ ${moneyTxt}`;
             tone = doc.moneyLeg.v > 0 ? 'd' : doc.moneyLeg.v < 0 ? 'c' : 'm';
           } else if (doc.isMultiBatch && Array.isArray(doc.legs) && doc.legs.length > 1) {
             const byU = {};
             doc.legs.forEach(lg => { byU[lg.u] = (byU[lg.u] || 0) + lg.v; });
             const sumParts = Object.keys(byU).map(uk => formatUnitAmount(byU[uk], uk));
-            const recGroups = typeof summarizeMultiBatchByRecipient === 'function' ? summarizeMultiBatchByRecipient(doc.legs) : [];
-            const hasNamedRec = recGroups.some(g => g.named);
-            if (hasNamedRec) {
-              const recSummary = recGroups.map(g => {
-                const uTxt = g.unitOrder.map(uk => formatUnitAmount(g.byUnit[uk].sumAbs, uk)).join(' + ');
-                return `${g.label}: ${toPersianDigits(g.count)} مورد (${uTxt})`;
-              }).join(' | ');
-              detailTxt = `${toPersianDigits(doc.legs.length)} مورد · ${recSummary}`;
-            } else {
-              const firstNote = doc.legs.map(lg => (lg.d && lg.d.b) || lg.n || '').filter(Boolean)[0] || '';
-              detailTxt = `${toPersianDigits(doc.legs.length)} مورد${firstNote ? ' · ' + firstNote : ''}`;
-            }
+            detailTxt = typeof buildUnifiedDocDetailLines === 'function'
+              ? buildUnifiedDocDetailLines(t, null, doc.legs, { customerSafe: true }).join('\n')
+              : `${toPersianDigits(doc.legs.length)} مورد`;
             amtTxt = sumParts.join(' + ');
             const firstV = byU[Object.keys(byU)[0]] || 0;
             tone = firstV > 0 ? 'd' : firstV < 0 ? 'c' : 'm';
@@ -795,12 +789,15 @@ function buildPersonInstantBalanceReport(pid, opts) {
             amtTxt = formatUnitAmount(t.v, t.u) + (!eff ? ' (بدون اثر)' : '');
             tone = !eff ? 'w' : (t.v > 0 ? 'd' : t.v < 0 ? 'c' : 'm');
           }
+          const afterKey = (doc.lastLeg && doc.lastLeg.id) || (doc.legs && doc.legs.length ? doc.legs[doc.legs.length - 1].id : t.id);
+          const afterCell = makeBalanceCell(afMap[afterKey] || {});
           return [
             { x: toPersianDigits(idx + 1) },
             { x: dateCol },
             { x: kindLbl, b: 1 },
             { x: detailTxt || '—' },
-            { x: amtTxt, c: tone, b: 1 }
+            { x: amtTxt, c: tone, b: 1 },
+            afterCell
           ];
         })
       : [[
@@ -808,6 +805,7 @@ function buildPersonInstantBalanceReport(pid, opts) {
           { x: '—', c: 'm' },
           { x: '—', c: 'm' },
           { x: 'معامله‌ای برای این شخص ثبت نشده است.', c: 'm' },
+          { x: '—', c: 'm' },
           { x: '—', c: 'm' }
         ]];
 
@@ -816,11 +814,12 @@ function buildPersonInstantBalanceReport(pid, opts) {
       {
         t: 'tbl',
         cols: [
-          { h: 'ردیف', w: 0.5 },
-          { h: 'تاریخ / سند', w: 1.75 },
-          { h: 'عملیات', w: 1.05 },
-          { h: 'شرح و جزئیات', w: 2.55 },
-          { h: 'مقدار / اثر', w: 1.95 }
+          { h: 'ردیف', w: 0.45 },
+          { h: 'تاریخ / سند', w: 1.55 },
+          { h: 'عملیات', w: 0.9 },
+          { h: 'شرح و جزئیات', w: 2.35 },
+          { h: 'مقدار / اثر', w: 1.55 },
+          { h: 'مانده', w: 1.95 }
         ],
         rows: recentRows
       }
@@ -850,16 +849,21 @@ function buildPersonInstantBalanceReport(pid, opts) {
       ]);
     });
     if (recentCount > 0 && recentDocs.length) {
+      const afMapCsv = typeof buildTxAfterBalanceMap === 'function' ? buildTxAfterBalanceMap(pid) : {};
       cr.push([]);
-      cr.push(['ردیف', 'شماره سند', 'تاریخ شمسی', 'ساعت', 'نوع عملیات', 'شرح و جزئیات', 'مقدار / اثر']);
+      cr.push(['ردیف', 'شماره سند', 'تاریخ شمسی', 'ساعت', 'نوع عملیات', 'شرح و جزئیات', 'مقدار / اثر', 'مانده']);
       recentDocs.forEach((doc, idx) => {
         const t = doc.main || (doc.legs && doc.legs[0]) || doc;
         const docCode = typeof formatTxDocNumber === 'function' ? formatTxDocNumber(t) : String(t.doc || t.id);
         const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
-        const desc = typeof formatTxDescription === 'function' ? formatTxDescription(t, null, null, { customerSafe: true }) : (t.n || '');
+        const desc = (doc.isMultiBatch && Array.isArray(doc.legs) && doc.legs.length > 1 && typeof buildUnifiedDocDetailLines === 'function')
+          ? buildUnifiedDocDetailLines(t, null, doc.legs, { customerSafe: true }).join(' | ')
+          : (typeof formatTxDescription === 'function' ? formatTxDescription(t, null, null, { customerSafe: true }) : (t.n || ''));
         const amt = (doc.isUnified && doc.itemLeg && doc.moneyLeg)
           ? `${formatUnitAmount(Math.abs(doc.itemLeg.v), doc.itemLeg.u)} / ${formatUnitAmount(Math.abs(doc.moneyLeg.v), 'irr')}`
           : formatUnitAmount(t.v, t.u);
+        const afterKey = (doc.lastLeg && doc.lastLeg.id) || (doc.legs && doc.legs.length ? doc.legs[doc.legs.length - 1].id : t.id);
+        const afterBalTxt = getCellText(makeBalanceCell(afMapCsv[afterKey] || {})).replace(/\n/g, ' · ');
         cr.push([
           idx + 1,
           docCode,
@@ -867,7 +871,8 @@ function buildPersonInstantBalanceReport(pid, opts) {
           formatTimeHm(t.t),
           kindLbl,
           csvCleanValue(getUnitMeta(t.u)[1] + (desc ? ' - ' + desc : '')),
-          csvCleanValue(amt)
+          csvCleanValue(amt),
+          csvCleanValue(afterBalTxt)
         ]);
       });
     }
@@ -1123,9 +1128,37 @@ async function renderDocumentToCanvases(m, PH, SC, crop) {
   const room = h => { if (y + h > PH - P - 30) newPage(); };
 
   newPage();
-  T(m.title, W - P, y, 28, 1, '#1e3a5f');
-  y += 42;
-  (m.sub || []).forEach(s => wrapLines(s, TW, F(16)).forEach(l => { T(l, W - P, y, 16, 0, COL.m); y += 23; }));
+  const brand = typeof getShopBrand === 'function' ? getShopBrand() : {};
+  let logoDrawn = false;
+  if (brand && brand.logoDataUrl && typeof Image !== 'undefined') {
+    try {
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = rej;
+        im.src = brand.logoDataUrl;
+      });
+      const box = 66;
+      const ratio = Math.min(box / (img.width || box), box / (img.height || box));
+      const dw = Math.round((img.width || box) * ratio);
+      const dh = Math.round((img.height || box) * ratio);
+      cx.drawImage(img, P, y, dw, dh);
+      logoDrawn = true;
+    } catch (e) {}
+  }
+  const titleRight = W - P;
+  const titleMaxW = logoDrawn ? (TW - 82) : TW;
+  T(m.title, titleRight, y, 28, 1, '#1e3a5f');
+  y += 40;
+  const brandMetaBits = [];
+  if (brand && brand.title && brand.title !== getActiveShop().name) brandMetaBits.push(brand.title);
+  if (brand && brand.phone) brandMetaBits.push('تلفن: ' + toPersianDigits(brand.phone));
+  if (brand && brand.address) brandMetaBits.push(brand.address);
+  if (brandMetaBits.length) {
+    wrapLines(brandMetaBits.join(' · '), titleMaxW, F(14.5, 1)).forEach(l => { T(l, titleRight, y, 14.5, 1, '#b45309'); y += 21; });
+  }
+  (m.sub || []).forEach(s => wrapLines(s, titleMaxW, F(16)).forEach(l => { T(l, titleRight, y, 16, 0, COL.m); y += 23; }));
+  if (logoDrawn && y < P + 72) y = P + 72;
   y += 8;
   cx.fillStyle = '#1e3a5f';
   cx.fillRect(P, y, TW, 2.5);
@@ -1243,10 +1276,13 @@ async function renderDocumentToCanvases(m, PH, SC, crop) {
   }
 
   ends[pages.length - 1] = y;
+  const footBrand = typeof getShopBrand === 'function' ? getShopBrand() : {};
+  const customFooter = (footBrand && footBrand.footerNote) ? footBrand.footerNote : '';
   return pages.map((c, i) => {
     let o = c, hh = PH;
+    const extraFoot = customFooter ? 24 : 0;
     if (crop && i === pages.length - 1) {
-      hh = Math.min(PH, Math.ceil(ends[i] + P + 22));
+      hh = Math.min(PH, Math.ceil(ends[i] + P + 24 + extraFoot));
       o = document.createElement('canvas');
       o.width = c.width;
       o.height = Math.round(hh * SC);
@@ -1257,9 +1293,15 @@ async function renderDocumentToCanvases(m, PH, SC, crop) {
     k.direction = 'rtl';
     k.textAlign = 'center';
     k.textBaseline = 'top';
+    if (customFooter) {
+      k.fillStyle = '#1e3a5f';
+      k.font = F(14.5, 1);
+      k.fillText(customFooter, W / 2, hh - 52);
+    }
     k.fillStyle = COL.m;
     k.font = F(15);
-    k.fillText('دفتر حساب (' + getActiveShop().name + ') · صفحه ' + toPersianDigits(i + 1) + ' از ' + toPersianDigits(pages.length), W / 2, hh - 30);
+    const shopTitle = (footBrand && footBrand.title) ? footBrand.title : getActiveShop().name;
+    k.fillText('دفتر حساب (' + shopTitle + ') · صفحه ' + toPersianDigits(i + 1) + ' از ' + toPersianDigits(pages.length), W / 2, hh - 30);
     return o;
   });
 }
@@ -1362,8 +1404,134 @@ async function exportActiveReport(fmt) {
   return exportReportDocument(docObj, fmt, baseName);
 }
 
-function renderExportToolbarHtml() {
-  return `<div class="card exbar"><div class="lbl">خروجی و چاپ</div><div class="ex-row"><button class="pri sm" onclick="exportActiveReport('png')">PNG</button><button class="pri sm" onclick="exportActiveReport('pdf')">PDF</button><button class="pri sm" onclick="exportActiveReport('csv')">CSV</button><button class="pri sm" onclick="exportActiveReport('txt')">TXT</button><button class="sm" onclick="printCurrentPage()">چاپ</button></div></div>`;
+function getShopBrand() {
+  const b = (LEDGER_STATE && LEDGER_STATE.meta && LEDGER_STATE.meta.brand) ? LEDGER_STATE.meta.brand : {};
+  return {
+    title: String(b.title || '').trim(),
+    phone: String(b.phone || '').trim(),
+    address: String(b.address || '').trim(),
+    footerNote: String(b.footerNote || '').trim(),
+    logoDataUrl: String(b.logoDataUrl || '')
+  };
+}
+
+function saveShopBrandFromSettings() {
+  LEDGER_STATE.meta = LEDGER_STATE.meta || {};
+  const prev = getShopBrand();
+  const clean = (id, max) => String(byId(id) ? byId(id).value : '').replace(/[<>&"`]/g, '').trim().slice(0, max);
+  LEDGER_STATE.meta.brand = {
+    title: clean('sb_title', 70),
+    phone: clean('sb_phone', 40),
+    address: clean('sb_addr', 140),
+    footerNote: clean('sb_foot', 160),
+    logoDataUrl: prev.logoDataUrl || ''
+  };
+  saveLedger();
+  if (typeof toast === 'function') toast('✔ تنظیمات سربرگ و فاکتور ذخیره شد', 'ok');
+}
+
+function onShopBrandLogoUpload(ev) {
+  const file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 220;
+      const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * ratio));
+      c.height = Math.max(1, Math.round(img.height * ratio));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/png');
+      LEDGER_STATE.meta = LEDGER_STATE.meta || {};
+      const prev = getShopBrand();
+      LEDGER_STATE.meta.brand = Object.assign({}, prev, { logoDataUrl: dataUrl });
+      saveLedger();
+      renderApp();
+      if (typeof toast === 'function') toast('✔ لوگو / مهر مغازه ذخیره شد', 'ok');
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearShopBrandLogo() {
+  LEDGER_STATE.meta = LEDGER_STATE.meta || {};
+  const prev = getShopBrand();
+  LEDGER_STATE.meta.brand = Object.assign({}, prev, { logoDataUrl: '' });
+  saveLedger();
+  renderApp();
+  if (typeof toast === 'function') toast('لوگو / مهر حذف شد');
+}
+
+function normalizeWhatsAppPhone(raw) {
+  let d = toLatinDigits(String(raw || '')).replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0') && d.length === 11) d = '98' + d.slice(1);
+  else if (d.length === 10 && d.startsWith('9')) d = '98' + d;
+  return d;
+}
+
+function shareTextViaWhatsApp(text, rawPhone) {
+  const ph = normalizeWhatsAppPhone(rawPhone);
+  const url = ph
+    ? `https://wa.me/${ph}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  try { window.open(url, '_blank', 'noopener'); } catch (e) { showTextModal(text); }
+}
+
+function shareTextViaTelegram(text) {
+  const url = `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`;
+  try { window.open(url, '_blank', 'noopener'); } catch (e) { showTextModal(text); }
+}
+
+async function shareTextNative(title, text) {
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      await navigator.share({ title: title || 'دفتر حساب طلافروشی', text });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  showTextModal(text);
+}
+
+async function shareActiveReport(channel, pid) {
+  if (!ACTIVE_REPORT_DOC) return;
+  const m = ACTIVE_REPORT_DOC.m();
+  const txt = renderReportTxt(m);
+  const p = pid ? LEDGER_STATE.people.find(x => x.id === pid) : null;
+  const ph = p && p.ph ? p.ph : '';
+  if (channel === 'whatsapp') return shareTextViaWhatsApp(txt, ph);
+  if (channel === 'telegram') return shareTextViaTelegram(txt);
+  if (channel === 'native') {
+    if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+      try {
+        const pg = await renderDocumentToCanvases(m, 3600, 1.5, true);
+        if (pg.length === 1) {
+          const blob = await new Promise(r => pg[0].toBlob(r, 'image/png'));
+          if (blob) {
+            const file = new File([blob], sanitizeFileName(ACTIVE_REPORT_DOC.name()) + '.png', { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: m.title, text: m.title, files: [file] });
+              return;
+            }
+          }
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    return shareTextNative(m.title, txt);
+  }
+}
+
+function renderExportToolbarHtml(personId) {
+  const pidArg = personId ? Number(personId) : 0;
+  return `<div class="card exbar"><div class="lbl">خروجی، اشتراک‌گذاری و چاپ</div><div class="ex-row"><button type="button" class="pri sm" onclick="exportActiveReport('png')">PNG</button><button type="button" class="pri sm" onclick="exportActiveReport('pdf')">PDF</button><button type="button" class="pri sm" onclick="exportActiveReport('csv')">CSV</button><button type="button" class="pri sm" onclick="exportActiveReport('txt')">TXT</button><button type="button" class="sm" onclick="printCurrentPage()">چاپ</button><button type="button" class="sm btn-wa" onclick="shareActiveReport('whatsapp',${pidArg})">واتساپ</button><button type="button" class="sm btn-tg" onclick="shareActiveReport('telegram',${pidArg})">تلگرام</button><button type="button" class="sm" onclick="shareActiveReport('native',${pidArg})">اشتراک</button></div></div>`;
 }
 
 // SHA-256 و پشتیبان راستی‌آزمایی‌شده

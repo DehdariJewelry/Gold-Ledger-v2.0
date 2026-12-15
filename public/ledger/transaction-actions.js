@@ -60,21 +60,14 @@ function summarizeMultiBatchByRecipient(legs) {
   return order.map(k => byKey[k]);
 }
 
-function formatMultiBatchRecipientLines(legs) {
+function formatMultiBatchRecipientLines(legs, itemNoun) {
   const groups = summarizeMultiBatchByRecipient(legs);
   if (!groups.length || !groups.some(g => g.named)) return [];
-  const out = [`تفکیک به نام اشخاص (${toPersianDigits(groups.length)} گروه):`];
+  const noun = itemNoun || 'مورد';
+  const out = [];
   groups.forEach(g => {
-    const unitParts = g.unitOrder.map(uk => {
-      const us = g.byUnit[uk];
-      const totalTxt = formatUnitAmount(us.sumAbs, uk);
-      if (us.values.length > 1) {
-        const itemsTxt = us.values.map(v => formatUnitAmount(v, uk)).join(' + ');
-        return `${totalTxt} (${itemsTxt})`;
-      }
-      return totalTxt;
-    }).join(' + ');
-    out.push(`• ${g.label}: ${toPersianDigits(g.count)} مورد · جمع ${unitParts}`);
+    const unitParts = g.unitOrder.map(uk => formatUnitAmount(g.byUnit[uk].sumAbs, uk)).join(' + ');
+    out.push(`${g.label}: ${toPersianDigits(g.count)} ${noun} - ارزش کل: ${unitParts}`);
   });
   return out;
 }
@@ -108,8 +101,8 @@ const buildUnifiedDocDetailLines = (t, leg2, legs, opts) => {
         : (firstFrom ? ('حواله از ' + getPersonName(firstFrom.d.from)) : 'حواله');
       const unitSums = summarizeMultiBatchByUnit(legs);
       const unitSumTxt = unitSums.map(us => formatUnitAmount(us.sumAbs, us.u)).join(' + ');
-      lines.push(`تعداد کل ${toPersianDigits(legs.length)} مورد ${dirTxt} در یک سند · مجموع کل: ${unitSumTxt}`);
-      formatMultiBatchRecipientLines(legs).forEach(l => lines.push(l));
+      lines.push(`${dirTxt} (${toPersianDigits(legs.length)} حواله) - ارزش کل: ${unitSumTxt}`);
+      formatMultiBatchRecipientLines(legs, 'حواله').forEach(l => lines.push(l));
       legs.forEach((r, idx) => {
         const rd = r.d || {};
         let rowTxt = formatUnitAmount(Math.abs(r.v), r.u);
@@ -118,19 +111,24 @@ const buildUnifiedDocDetailLines = (t, leg2, legs, opts) => {
         } else if (rd.wt) {
           rowTxt += ' · وزن ' + Number(rd.wt).toLocaleString('fa-IR', { maximumFractionDigits: getDisplayDecimals() }) + ' گرم';
         }
-        const bTxt = rd.b ? ' · بابت ' + rd.b : '';
-        lines.push(`${toPersianDigits(idx + 1)}. ${rowTxt}${bTxt}`);
+        const bPrefix = rd.b ? (rd.b + ' - ') : '';
+        lines.push(`${toPersianDigits(idx + 1)}. ${bPrefix}${rowTxt}`);
       });
     } else {
       const totalV = legs.reduce((s, r) => s + Math.abs(r.v), 0);
       const effV = legs.reduce((s, r) => s + (isEffectiveTx(r) ? Math.abs(r.v) : 0), 0);
       const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
-      let hdr = `تعداد کل ${toPersianDigits(legs.length)} مورد ${kindLbl} در یک سند · مجموع کل: ${formatUnitAmount(totalV, 'irr')}`;
+      const uniquePms = Array.from(new Set(legs.map(r => normalizePaymentMethod((r.d && r.d.pm) || 'نقد'))));
+      const samePm = uniquePms.length === 1 ? uniquePms[0] : '';
+      const itemNoun = samePm ? (samePm.includes('حواله') ? 'حواله' : (samePm === 'چک' ? 'چک' : 'مورد')) : 'مورد';
+      let hdr = samePm
+        ? `${kindLbl} ${toPersianDigits(legs.length)} ${samePm} - ارزش کل ${formatUnitAmount(totalV, 'irr')}`
+        : `${kindLbl} ${toPersianDigits(legs.length)} مورد - ارزش کل ${formatUnitAmount(totalV, 'irr')}`;
       if (effV !== totalV) {
         hdr += ` · مؤثر در حساب: ${formatUnitAmount(effV, 'irr')}`;
       }
       lines.push(hdr);
-      formatMultiBatchRecipientLines(legs).forEach(l => lines.push(l));
+      formatMultiBatchRecipientLines(legs, itemNoun).forEach(l => lines.push(l));
       legs.forEach((r, idx) => {
         const rd = r.d || {};
         const pmLbl = normalizePaymentMethod(rd.pm || 'نقد');
@@ -140,8 +138,13 @@ const buildUnifiedDocDetailLines = (t, leg2, legs, opts) => {
             (rd.cd ? ' · سررسید ' + formatJalaliText(rd.cd) : '') +
             (rd.bn ? ' · برگشت‌خورده' : rd.cl ? ' · وصول‌شده' : rd.pend ? ' · در انتظار وصول' : '');
         }
-        const bTxt = rd.b ? ' · بابت ' + rd.b : '';
-        lines.push(`${toPersianDigits(idx + 1)}. ${formatUnitAmount(Math.abs(r.v), 'irr')} · ${pmLbl}${ckTxt}${bTxt}`);
+        const amtStr = formatUnitAmount(Math.abs(r.v), 'irr');
+        const pmExtra = samePm ? '' : (' · ' + pmLbl);
+        if (rd.b) {
+          lines.push(`${toPersianDigits(idx + 1)}. ${rd.b} - ${amtStr}${pmExtra}${ckTxt}`);
+        } else {
+          lines.push(`${toPersianDigits(idx + 1)}. ${amtStr} · ${pmLbl}${ckTxt}`);
+        }
       });
     }
     if (legs.some(r => r.d && r.d.edOf)) lines.push('ویرایش‌شده');
@@ -308,6 +311,121 @@ const formatTxDescription = (t, leg2, legs, opts) => {
   if (t.vr) parts.push('دلیل ابطال: ' + t.vr);
   return parts.join(' · ');
 };
+
+function buildSingleDocReceiptText(txId, customerSafe) {
+  const t0 = LEDGER_STATE.tx.find(x => x.id === txId);
+  if (!t0) return '';
+  const p = LEDGER_STATE.people.find(x => x.id === t0.p);
+  const pName = p ? p.name : getPersonName(t0.p);
+  const pActive = LEDGER_STATE.tx.filter(x => x.p === t0.p && !!x.void === !!t0.void);
+  const docs = groupUnifiedDocuments(pActive);
+  const doc = docs.find(d => d.main.id === t0.id || (d.leg2 && d.leg2.id === t0.id) || (d.legs && d.legs.some(l => l.id === t0.id))) || { main: t0, leg2: null, legs: [t0] };
+  const t = doc.main, leg2 = doc.leg2 || null, legs = (doc.legs && doc.legs.length > 1) ? doc.legs : null;
+  const shop = getActiveShop();
+  const brand = typeof getShopBrand === 'function' ? getShopBrand() : {};
+  const headerName = (brand && brand.title) ? brand.title : shop.name;
+  const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
+  const lines = [
+    `رسید سند ${formatTxDocNumber(t)} — ${headerName}`,
+    `طرف حساب: ${pName}`,
+    `تاریخ: ${toPersianDigits(formatJalaliIso(t.t))} ساعت ${toPersianDigits(formatTimeHm(t.t))}`,
+    `نوع عملیات: ${kindLbl}${t.void ? ' (باطل‌شده)' : ''}`,
+    '--------------------'
+  ];
+  const detLines = buildUnifiedDocDetailLines(t, leg2, legs, { customerSafe: !!customerSafe });
+  if (detLines.length) {
+    detLines.forEach(l => lines.push(l));
+  } else {
+    lines.push(`مقدار: ${formatUnitAmount(Math.abs(t.v), t.u)}`);
+  }
+  if (!t.void && typeof buildTxAfterBalanceMap === 'function') {
+    const afMap = buildTxAfterBalanceMap(t.p);
+    const afterKey = (legs && legs.length) ? legs[legs.length - 1].id : t.id;
+    const afterBal = afMap[afterKey];
+    if (afterBal) {
+      const balParts = LEDGER_STATE.units
+        .map(u => u[0])
+        .filter(k => afterBal[k] && (k !== 'irr' || isSignificantMoney(afterBal[k])))
+        .map(k => `${formatUnitAmount(afterBal[k], k)} (${formatBalanceDirection(afterBal[k])})`);
+      lines.push('--------------------');
+      lines.push('مانده حساب پس از این سند: ' + (balParts.length ? balParts.join(' · ') : 'تسویه‌شده'));
+    }
+  }
+  if (brand && brand.phone) lines.push('تلفن: ' + toPersianDigits(brand.phone));
+  if (brand && brand.footerNote) lines.push(brand.footerNote);
+  return lines.join('\n');
+}
+
+function openViewTransactionModal(txId) {
+  const t0 = LEDGER_STATE.tx.find(x => x.id === txId);
+  if (!t0) return;
+  const p = LEDGER_STATE.people.find(x => x.id === t0.p);
+  const pName = p ? p.name : getPersonName(t0.p);
+  const pPhone = (p && p.ph) ? p.ph : '';
+  const pActive = LEDGER_STATE.tx.filter(x => x.p === t0.p && !!x.void === !!t0.void);
+  const docs = groupUnifiedDocuments(pActive);
+  const doc = docs.find(d => d.main.id === t0.id || (d.leg2 && d.leg2.id === t0.id) || (d.legs && d.legs.some(l => l.id === t0.id))) || { main: t0, leg2: null, legs: [t0] };
+  const t = doc.main, leg2 = doc.leg2 || null, legs = (doc.legs && doc.legs.length > 1) ? doc.legs : null;
+  const detLines = buildUnifiedDocDetailLines(t, leg2, legs, { customerSafe: false });
+  const kindLbl = TX_LABELS[t.k] || (t.v > 0 ? 'پرداخت' : 'دریافت');
+  let afterHtml = '';
+  if (!t.void && typeof buildTxAfterBalanceMap === 'function') {
+    const afMap = buildTxAfterBalanceMap(t.p);
+    const afterKey = (legs && legs.length) ? legs[legs.length - 1].id : t.id;
+    const afterBal = afMap[afterKey];
+    if (afterBal) {
+      const balParts = LEDGER_STATE.units
+        .map(u => u[0])
+        .filter(k => afterBal[k] && (k !== 'irr' || isSignificantMoney(afterBal[k])))
+        .map(k => `<span class="num ${afterBal[k] > 0 ? 'd' : 'c'}">${formatUnitAmount(afterBal[k], k)} <small>(${formatBalanceDirection(afterBal[k])})</small></span>`);
+      afterHtml = `<div class="b" style="padding:6px 0 0;border-top:1px dashed var(--bd)"><small>مانده پس از این سند</small><b>${balParts.length ? balParts.join(' · ') : 'تسویه‌شده'}</b></div>`;
+    }
+  }
+  const receiptText = buildSingleDocReceiptText(t.id, true);
+  const modal = document.createElement('div');
+  modal.className = 'mo';
+  const closeModal = () => {
+    modal.remove();
+    syncHostNavDepth();
+  };
+  modal._onBack = closeModal;
+  modal.innerHTML = `<div class="md doc-view-card">
+    <div class="doc-view-head">
+      <div>
+        <b style="font-size:16px">سند ${escapeHtml(formatTxDocNumber(t))}</b>
+        <span class="kd k-${t.k || 'x'}" style="margin-inline-start:6px">${escapeHtml(kindLbl)}</span>
+        ${t.void ? '<span class="kd k-void">باطل‌شده</span>' : ''}
+      </div>
+      <small class="num">${formatJalaliDateTime(t.t)}</small>
+    </div>
+    <div class="b" style="padding:2px 0"><small>طرف حساب</small><b>${escapeHtml(pName)}</b></div>
+    <div class="doc-view-lines">
+      ${detLines.length ? detLines.map(ln => `<div class="${ln.includes('معامله دوطرفه') ? 'det-duo-priv' : ''}">${escapeHtml(ln)}</div>`).join('') : `<div>${escapeHtml(formatUnitAmount(Math.abs(t.v), t.u))}</div>`}
+    </div>
+    ${afterHtml}
+    <div class="share-bar">
+      <button type="button" class="sm btn-wa" id="dv_wa">ارسال واتساپ</button>
+      <button type="button" class="sm btn-tg" id="dv_tg">تلگرام</button>
+      <button type="button" class="sm pri" id="dv_sh">اشتراک</button>
+      <button type="button" class="sm" id="dv_cp">کپی رسید مشتری</button>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <button type="button" class="wide" id="dv_close">بستن</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+  syncHostNavDepth();
+  modal.querySelector('#dv_wa').onclick = () => shareTextViaWhatsApp(receiptText, pPhone);
+  modal.querySelector('#dv_tg').onclick = () => shareTextViaTelegram(receiptText);
+  modal.querySelector('#dv_sh').onclick = () => shareTextNative('رسید سند ' + formatTxDocNumber(t), receiptText);
+  modal.querySelector('#dv_cp').onclick = () => {
+    const fb = () => { showTextModal(receiptText); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(receiptText).then(() => toast('✔ متن رسید مشتری کپی شد (بدون اطلاعات محرمانه)', 'ok')).catch(fb);
+    } else fb();
+  };
+  modal.querySelector('#dv_close').onclick = closeModal;
+}
 
 function groupUnifiedDocuments(txList) {
   const byKey = new Map();

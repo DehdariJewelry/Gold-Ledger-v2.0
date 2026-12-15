@@ -8,22 +8,22 @@
 <meta name="theme-color" content="#172030" media="(prefers-color-scheme: dark)">
 <script>try{var t=localStorage.getItem("goldledger.theme");if(t=="dark"||t=="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <title>دفتر حساب طلافروشی</title>
-<link rel="stylesheet" href="./styles.css?v=2.585.06">
-<script defer src="./config.js?v=2.585.06"></script>
-<script defer src="./storage.js?v=2.585.06"></script>
-<script defer src="./calendar-balance.js?v=2.585.06"></script>
-<script defer src="./ui-dialogs.js?v=2.585.06"></script>
-<script defer src="./form-calculator.js?v=2.585.06"></script>
-<script defer src="./opening-balance.js?v=2.585.06"></script>
-<script defer src="./transaction-form.js?v=2.585.06"></script>
-<script defer src="./transaction-actions.js?v=2.585.06"></script>
-<script defer src="./people-checks.js?v=2.585.06"></script>
-<script defer src="./analytics.js?v=2.585.06"></script>
-<script defer src="./reports-export.js?v=2.585.06"></script>
-<script defer src="./shops.js?v=2.585.06"></script>
-<script defer src="./safe-melted.js?v=2.585.06"></script>
-<script defer src="./views.js?v=2.585.06"></script>
-<script defer src="./app-init.js?v=2.585.06"></script>
+<link rel="stylesheet" href="./styles.css?v=2.585.07">
+<script defer src="./config.js?v=2.585.07"></script>
+<script defer src="./storage.js?v=2.585.07"></script>
+<script defer src="./calendar-balance.js?v=2.585.07"></script>
+<script defer src="./ui-dialogs.js?v=2.585.07"></script>
+<script defer src="./form-calculator.js?v=2.585.07"></script>
+<script defer src="./opening-balance.js?v=2.585.07"></script>
+<script defer src="./transaction-form.js?v=2.585.07"></script>
+<script defer src="./transaction-actions.js?v=2.585.07"></script>
+<script defer src="./people-checks.js?v=2.585.07"></script>
+<script defer src="./analytics.js?v=2.585.07"></script>
+<script defer src="./reports-export.js?v=2.585.07"></script>
+<script defer src="./shops.js?v=2.585.07"></script>
+<script defer src="./safe-melted.js?v=2.585.07"></script>
+<script defer src="./views.js?v=2.585.07"></script>
+<script defer src="./app-init.js?v=2.585.07"></script>
 </head>
 <body>
 <header>
@@ -64,13 +64,19 @@
       </svg>
       <b>دفتر حساب</b>
     </div>
-    <button type="button" id="shop-btn" class="shop-btn" onclick="openShopModal()" title="تغییر یا مدیریت مغازه">
-      <span class="shop-meta">
-        <span class="shop-kicker">مغازه فعال</span>
-        <span id="shop-label">مغازه اصلی</span>
-      </span>
-      <svg class="shop-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-    </button>
+    <div class="hbar-acts">
+      <button type="button" id="privacy-btn" class="priv-btn" onclick="togglePrivacyMode()" aria-pressed="false" title="حالت حریم خصوصی (مخفی‌سازی اعداد مغازه در حضور مشتری)">
+        <svg class="priv-ico-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="priv-ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a19.77 19.77 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 8 10 8a19.5 19.5 0 0 1-2.16 3.19M1 1l22 22"/></svg>
+      </button>
+      <button type="button" id="shop-btn" class="shop-btn" onclick="openShopModal()" title="تغییر یا مدیریت مغازه">
+        <span class="shop-meta">
+          <span class="shop-kicker">مغازه فعال</span>
+          <span id="shop-label">مغازه اصلی</span>
+        </span>
+        <svg class="shop-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
   </div>
   <nav id="tabs" aria-label="منوی اصلی">
     <button type="button" id="t-home" aria-label="خانه" title="خانه" onclick="navigateTo('home')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>خانه</span></button>

@@ -4753,12 +4753,11 @@ test('T48: multi-item per-person breakdown (live + saved + exports), Persian TXT
   assert.equal(res.g2Sum, 300);
 
   // Saved doc details include total count (6), grand total (1,000), and all 3 recipients with counts & subtotals
-  assert.ok(res.docTxt.includes('تعداد کل ۶ مورد'));
-  assert.ok(res.docTxt.includes('۱٬۰۰۰ ریال'));
-  assert.ok(res.docTxt.includes('تفکیک به نام اشخاص'));
-  assert.ok(res.docTxt.includes('شخص ۱: ۳ مورد · جمع ۴۵۰ ریال'));
-  assert.ok(res.docTxt.includes('شخص ۲: ۲ مورد · جمع ۲۵۰ ریال'));
-  assert.ok(res.docTxt.includes('شخص ۳: ۱ مورد · جمع ۳۰۰ ریال'));
+  assert.ok(res.docTxt.includes('دریافت ۶ حواله بانکی - ارزش کل ۱٬۰۰۰ ریال'));
+  assert.ok(res.docTxt.includes('شخص ۱: ۳ حواله - ارزش کل: ۴۵۰ ریال'));
+  assert.ok(res.docTxt.includes('شخص ۲: ۲ حواله - ارزش کل: ۲۵۰ ریال'));
+  assert.ok(res.docTxt.includes('شخص ۳: ۱ حواله - ارزش کل: ۳۰۰ ریال'));
+  assert.ok(res.docTxt.includes('۱. شخص ۱ - ۱۰۰ ریال'));
 
   // Live form summary includes per-person breakdown
   assert.ok(res.liveSumHtml.includes('تفکیک به نام اشخاص'));
@@ -4767,15 +4766,15 @@ test('T48: multi-item per-person breakdown (live + saved + exports), Persian TXT
   assert.ok(res.liveSumHtml.includes('شخص ۳') && res.liveSumHtml.includes('۳۰۰ ریال'));
 
   // Exports include breakdown AND preserve Persian half-space (ZWNJ)
-  assert.ok(res.stmtTxt.includes('شخص ۱: ۳ مورد'));
-  assert.ok(res.instTxt.includes('شخص ۱: ۳ مورد (۴۵۰ ریال)'));
+  assert.ok(res.stmtTxt.includes('شخص ۱: ۳ حواله - ارزش کل: ۴۵۰ ریال'));
+  assert.ok(res.instTxt.includes('شخص ۱: ۳ حواله - ارزش کل: ۴۵۰ ریال'));
   assert.ok(res.instTxt.includes('لحظه‌ای'));
   assert.ok(!res.instTxt.includes('لحظه ای'));
 
   // Multi-item transfer groups gold & money by recipient
-  assert.ok(res.trDocTxt.includes('تعداد کل ۳ مورد'));
-  assert.ok(res.trDocTxt.includes('زرگر الف: ۲ مورد'));
-  assert.ok(res.trDocTxt.includes('زرگر ب: ۱ مورد'));
+  assert.ok(res.trDocTxt.includes('۳ حواله'));
+  assert.ok(res.trDocTxt.includes('زرگر الف: ۲ حواله'));
+  assert.ok(res.trDocTxt.includes('زرگر ب: ۱ حواله'));
 
   // Borderless logo checks
   const rootDir = path.resolve(LEDGER_DIR, '..', '..');
@@ -4881,6 +4880,112 @@ test('T49: confidential two-sided exports, line-by-line melted gold pieces, tap-
   assert.ok(appInitSrc.includes('armTapGuard') && appInitSrc.includes('--vv-top'));
   const cssSrc = fs.readFileSync(path.join(LEDGER_DIR, 'styles.css'), 'utf8');
   assert.ok(cssSrc.includes('body.kbd-open .mo') && cssSrc.includes('top: var(--vv-top, 0px)'));
+});
+
+test('T50: privacy mode, home alerts, doc viewer, WhatsApp share, branding, recon, expenses, period close & running balance column', async () => {
+  const h = createLedgerHarness();
+  const res = await h.run(`
+    (() => {
+      LEDGER_STATE = createEmptyLedger();
+      LEDGER_STATE.cur = 'irr';
+      LEDGER_STATE.people = [
+        { id: 1, uid: 'p1', name: 'مشتری الف', ph: '09123456789', ob: { st: 'zero' } },
+        { id: 2, uid: 'p2', name: 'طرف دوم محرمانه', ph: '', ob: { st: 'zero' } }
+      ];
+      const now = Date.now();
+      // Add safe melted piece (10g 750) + cash (5,000,000 irr)
+      LEDGER_STATE.safe = {
+        melted: [{ id: 'm1', st: '100', lab: 'پارس', w: 10, k: 750, eq: 10, cnt: 1, remCount: 1, t: now }],
+        goods: [{ id: 'g1', u: 'irr', qty: 5000000, note: 'صندوق', t: now }],
+        bullions: []
+      };
+      // Add due check (tomorrow) + pending assay gold + two-sided trade
+      LEDGER_STATE.tx = [
+        { id: 1, p: 1, t: now - 5000, k: 'recv', u: 'irr', v: -1000000, g: 1, doc: 101, d: { pm: 'چک', ck: '9988', cd: now + 86400000, pend: 1 } },
+        { id: 2, p: 1, t: now - 4000, k: 'recv', u: 'g', v: -5000, g: 2, doc: 102, d: { g: { w: 5, k: 750, eq: 5, st: '', lab: '', pendAssay: 1 } } },
+        { id: 3, p: 1, t: now - 3000, k: 'buy', u: 'irr', v: -20000000, g: 3, doc: 103, d: { it: 'g', q: 2000, r: 10000000, duo: 1, linkP: 2, pf: 1500000 } },
+        { id: 4, p: 1, t: now - 3000, k: 'buy', u: 'g', v: 2000, g: 3, doc: 103, d: { lg: 1, duo: 1, linkP: 2 } }
+      ];
+      LEDGER_STATE.meta = {
+        brand: { title: 'گالری طلای دهقان', phone: '021-55555555', address: 'بازار بزرگ', footerNote: 'با تشکر از اعتماد شما', logoDataUrl: '' },
+        initCap: { gold750: 7, silver999: 0, irr: 0 }
+      };
+      sanitizeLedgerState(LEDGER_STATE);
+
+      // 1) Privacy mode toggle
+      togglePrivacyMode(true);
+      const privOn = document.body.classList.contains('privacy-mode');
+      togglePrivacyMode(false);
+      const privOff = !document.body.classList.contains('privacy-mode');
+
+      // 2) Home urgent alerts
+      const homeHtml = renderHomeView();
+
+      // 3) Customer-safe doc receipt & WhatsApp phone normalization
+      const receiptTxt = buildSingleDocReceiptText(3, true);
+      const waPhone = normalizeWhatsAppPhone('0912-345-6789');
+
+      // 4) Instant balance recent transactions MUST include مانده column (6 cols)
+      INSTANT_BAL_ONLY_NONZERO = false;
+      INSTANT_BAL_RECENT_COUNT = 5;
+      const instRep = buildPersonInstantBalanceReport(1);
+      const recentTbl = instRep.blocks.filter(b => b.t === 'tbl')[1];
+      const recentCols = recentTbl ? recentTbl.cols.map(c => c.h) : [];
+      const instCsv = instRep.csv();
+      const csvRecentHdr = instCsv.find(r => r[0] === 'ردیف' && r[1] === 'شماره سند') || [];
+
+      // 5) Shop expenses (melt loss 0.250g + assay fee 300,000 irr)
+      addShopExpense({ cat: 'melt_loss', g750: 0.25, irr: 300000, note: 'کسری ذوب تست' });
+      const expSum = computeShopExpensesSummary();
+
+      // 6) Physical vs Book Reconciliation
+      const recon = computePhysicalVsBookReconciliation();
+
+      // 7) Close financial period with lockPeople = true
+      const snap = closeFinancialPeriod({ title: 'ترازنامه آذر ۱۴۰۵', lockPeople: true });
+
+      return {
+        privOn,
+        privOff,
+        homeHasUrgent: homeHtml.includes('هشدارهای فوری امروز') && homeHtml.includes('به شرط ری') && homeHtml.includes('چک دریافتی'),
+        receiptHasBrand: receiptTxt.includes('گالری طلای دهقان') && receiptTxt.includes('با تشکر از اعتماد شما'),
+        receiptConfidential: !receiptTxt.includes('معامله دوطرفه') && !receiptTxt.includes('طرف دوم محرمانه'),
+        waPhone,
+        recentCols,
+        csvHasBalanceCol: csvRecentHdr.includes('مانده'),
+        expGold: expSum.totalGold750,
+        expIrr: expSum.totalIrr,
+        safeGold: recon.safeGold750,
+        bookGold: recon.bookGold750,
+        equityGold: recon.equityGold750,
+        periodTitle: snap.title,
+        periodLockedCount: snap.lockedCount,
+        p1Locked: LEDGER_STATE.people[0].lockTs > 0
+      };
+    })();
+  `);
+
+  assert.equal(res.privOn, true);
+  assert.equal(res.privOff, true);
+  assert.equal(res.homeHasUrgent, true);
+  assert.equal(res.receiptHasBrand, true);
+  assert.equal(res.receiptConfidential, true);
+  assert.equal(res.waPhone, '989123456789');
+  assert.equal(res.recentCols.length, 6);
+  assert.equal(res.recentCols[5], 'مانده');
+  assert.equal(res.csvHasBalanceCol, true);
+  assert.equal(res.expGold, 0.25);
+  assert.equal(res.expIrr, 300000);
+  assert.equal(res.safeGold, 10);
+  assert.equal(res.bookGold, -3);
+  assert.equal(res.equityGold, 7);
+  assert.equal(res.periodTitle, 'ترازنامه آذر ۱۴۰۵');
+  assert.equal(res.periodLockedCount, 2);
+  assert.equal(res.p1Locked, true);
+
+  // Static contract: privacy button in app.html
+  const appHtml = fs.readFileSync(path.join(LEDGER_DIR, 'app.html'), 'utf8');
+  assert.ok(appHtml.includes('id="privacy-btn"') && appHtml.includes('togglePrivacyMode()'));
 });
 
 

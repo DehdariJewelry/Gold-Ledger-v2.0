@@ -73,6 +73,10 @@ function renderApp() {
   if (ACTIVE_VIEW === 'rep' && REPORT_TAB === 'search') {
     renderSearchResults();
   }
+  if (ACTIVE_VIEW === 'rep' && REPORT_TAB === 'recon') {
+    const icIrr = LEDGER_STATE.meta && LEDGER_STATE.meta.initCap ? LEDGER_STATE.meta.initCap.irr : 0;
+    if (icIrr > 0 && byId('rc_init_irr')) setMoneyInputRial(byId('rc_init_irr'), icIrr);
+  }
   if (ACTIVE_VIEW === 'set' && SETTINGS_TAB === 'rates') {
     LEDGER_STATE.units.forEach(u => {
       const e = byId('rt_' + u[0]);
@@ -430,7 +434,32 @@ function initMobileKeyboardAwareLayout() {
   window.addEventListener('resize', () => syncViewport(false));
 }
 
+let PRIVACY_MODE = false;
+function applyPrivacyModeUi() {
+  if (typeof document === 'undefined' || !document.body) return;
+  document.body.classList.toggle('privacy-mode', !!PRIVACY_MODE);
+  const btn = byId('privacy-btn');
+  if (btn) {
+    btn.classList.toggle('on', !!PRIVACY_MODE);
+    btn.setAttribute('aria-pressed', PRIVACY_MODE ? 'true' : 'false');
+    btn.setAttribute('title', PRIVACY_MODE ? 'حالت حریم خصوصی فعال است (برای نمایش اعداد لمس کنید)' : 'حالت حریم خصوصی (مخفی‌سازی اعداد مغازه در حضور مشتری)');
+  }
+}
+function togglePrivacyMode(forceVal) {
+  PRIVACY_MODE = typeof forceVal === 'boolean' ? forceVal : !PRIVACY_MODE;
+  try { sessionStorage.setItem('goldledger.privacy', PRIVACY_MODE ? '1' : '0'); } catch (e) {}
+  applyPrivacyModeUi();
+  if (typeof toast === 'function') {
+    toast(PRIVACY_MODE ? 'حالت حریم خصوصی فعال شد (اعداد داخلی مغازه مخفی شدند)' : 'حالت حریم خصوصی غیرفعال شد', PRIVACY_MODE ? 'w' : '');
+  }
+}
+function initPrivacyMode() {
+  try { PRIVACY_MODE = sessionStorage.getItem('goldledger.privacy') === '1'; } catch (e) { PRIVACY_MODE = false; }
+  applyPrivacyModeUi();
+}
+
 registerStandaloneNavListener();
 initTouchGestures();
 initMobileKeyboardAwareLayout();
+initPrivacyMode();
 Promise.resolve(bootApp()).catch(() => { try { startLocalStorageMode(); } catch (e) {} });
